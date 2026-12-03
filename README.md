@@ -125,7 +125,9 @@ Add `.cheerfully/` to `.gitignore` when manifests are local cache only; commit t
 
 ### Browser (`@makefully/dutifully/browser`)
 
-Slim Yap client for **voiceover / elevenlabs / polly** only. You inject a virtual filesystem (Map, OPFS, IndexedDB wrapper, etc.); Dutifully does not pick storage for you. Requires CORS on your Cheerfully/Showfully origin for browser `fetch` + `Authorization: Bearer`.
+Full Cheerfully client for the browser with the same service surface as Node `cheer` / `cheer.say`. You inject a virtual filesystem (Map, OPFS, IndexedDB wrapper, etc.); Dutifully does not pick storage for you. Requires CORS on your Cheerfully/Showfully origin for browser `fetch` + `Authorization: Bearer`.
+
+Diffs are **manifest-only** (no ID3/XMP reads). Credentials come from the factory and/or each `cheer()` call — there is no `env-cheerfully.json` in the browser.
 
 ```javascript
 import {
@@ -134,25 +136,34 @@ import {
 } from '@makefully/dutifully/browser';
 
 const fs = createMemoryFs();
-// seed scripts / prior outputs on `fs`, then:
-const client = createDutifully({ fs });
-
-await client.run({
-    id: 'my-app-1',
-    service: 'voiceover', // or elevenlabs / polly
+const client = createDutifully({
+    fs,
     server: 'https://cheerfully.example',
-    accessToken: '…',
+    accessToken: session.showfullyToken,
+    auth: { elevenlabs: { apiKey: session.elevenKey } },
+    elevenlabs: [{ voice: '…' }] // defaults for say()
+});
+
+// Parallel to Node: cheer({ service, …jobs })
+await client.cheer({
+    service: 'voiceover',
     voiceover: [{
         id: 'en',
-        script: 'scripts/en.json', // path in your VFS
+        script: 'scripts/en.json',
         output: 'vo/en/',
         voice: '…',
         provider: 'elevenlabs'
     }]
 });
+
+await client.cheer({ service: 'packfully', packfully: [/* … */] });
+await client.cheer({ service: 'lipsync', lipsync: [/* … */] });
+await client.say('Build complete'); // Web Audio + VFS cache under .cache/tts/
 ```
 
-Also exported: `createMemoryFs`, `createFflateZip`, `MANIFEST_FILENAME`, `runVoiceover`. The browser graph does not load `sharp`, `node-id3`, `archiver`, or Node `fs`.
+Supported: all Node services and umbrellas (`voiceover`, `lipsync`, `translate`, concrete providers, image chores, `transcription`, `metadata`, `ffmpeg`, etc.). The browser graph does not load `sharp`, `node-id3`, `archiver`, or Node `fs`.
+
+Also exported: `createMemoryFs`, `createFflateZip`, `MANIFEST_FILENAME`, `DEFAULT_MANIFEST_DIR`, `resolveManifestPath`.
 
 ### Say (spoken notifications)
 

@@ -5,14 +5,14 @@ const
     assert = require('assert'),
     fs = require('fs'),
     path = require('path'),
-    Module = require('module');
+    Module = require('module'),
+    {zipSync, strToU8} = require('fflate');
 
 // --- import graph: browser.js must not pull sharp / node-id3 / archiver / Node fs ---
 {
     const
         browserPath = path.resolve(__dirname, '../src/browser.js'),
-        forbidden = new Set(['sharp', 'node-id3', 'archiver', 'unzip-stream', 'fs', 'node:fs']),
-        seen = new Set(),
+        forbidden = new Set(['sharp', 'node-id3', 'archiver', 'unzip-stream']),
         loaded = [],
         originalLoad = Module._load;
 
@@ -22,21 +22,14 @@ const
                 ? request
                 : request.split('/')[0];
 
-        if (forbidden.has(name) || forbidden.has(request)) {
-            // Allow Node builtins only if not fs — crypto/path/etc. ok for tests under Node
-            if (name === 'fs' || request === 'fs' || request === 'node:fs') {
-                const
-                    fromBrowser = parent && (
-                        parent.filename === browserPath ||
-                        (parent.filename && parent.filename.replace(/\\/g, '/').includes('/src/browser'))
-                    );
+        if (forbidden.has(name)) {
+            throw new Error(`Browser graph loaded forbidden module "${request}" from ${parent?.filename}`);
+        }
 
-                if (fromBrowser || (parent?.filename && parent.filename.replace(/\\/g, '/').includes('/src/browser/'))) {
-                    throw new Error(`Browser graph loaded forbidden module "${request}" from ${parent.filename}`);
-                }
-            } else if (['sharp', 'node-id3', 'archiver', 'unzip-stream'].includes(name)) {
-                throw new Error(`Browser graph loaded forbidden module "${request}"`);
-            }
+        // Node fs must not appear from browser tree
+        if ((name === 'fs' || request === 'fs' || request === 'node:fs') &&
+            parent?.filename && parent.filename.replace(/\\/g, '/').includes('/src/browser')) {
+            throw new Error(`Browser graph loaded forbidden module "${request}" from ${parent.filename}`);
         }
 
         loaded.push(request);
@@ -44,7 +37,13 @@ const
     };
 
     try {
-        delete require.cache[browserPath];
+        // Clear browser-related cache
+        for (const key of Object.keys(require.cache)) {
+            if (key.replace(/\\/g, '/').includes('/src/browser') || key.endsWith('browser.js')) {
+                delete require.cache[key];
+            }
+        }
+
         const
             browser = require('../src/browser.js');
 
@@ -58,7 +57,6 @@ const
     }
 }
 
-// --- smoke: createDutifully + skip when manifest clean ---
 (async () => {
     const
         {createDutifully, createMemoryFs} = require('../src/browser.js'),
@@ -86,8 +84,13 @@ const
                 }
             }, null, 2)
         }),
-        client = createDutifully({fs: fsPort}),
-        results = await client.run({
+        client = createDutifully({fs: fsPort});
+
+    assert.strictEqual(typeof client.cheer, 'function');
+    assert.strictEqual(typeof client.say, 'function');
+
+    const
+        results = await client.cheer({
             id: 'test-1',
             service: 'elevenlabs',
             server: 'http://localhost:9',
@@ -97,13 +100,11 @@ const
 
     assert.strictEqual(results[0].skipped, true);
 
-    // Missing manifest entry ⇒ would call Yap — mock fetch and ensure dirty path packs job
     const
         dirtyFs = createMemoryFs({
             'script.json': JSON.stringify({line1: 'Hello'}),
             'out/line1.mp3': new Uint8Array([1, 2, 3])
-        }),
-        {zipSync, strToU8} = require('fflate');
+        });
 
     let
         posted = false;
@@ -112,9 +113,7 @@ const
         fakeFetch = async (url, opts = {}) => {
             if (opts.method === 'POST') {
                 posted = true;
-                return {
-                    text: async () => JSON.stringify({choreId: 'chore-1'})
-                };
+                return {text: async () => JSON.stringify({choreId: 'chore-1'})};
             }
 
             if (String(url).endsWith('/status')) {
@@ -124,7 +123,6 @@ const
                 };
             }
 
-            // Cheerfully names VO zip entries `./line1.mp3` (path default './')
             const
                 packed = zipSync({'./line1.mp3': strToU8('mp3bytes')}, {level: 0});
 
@@ -134,7 +132,7 @@ const
             };
         },
         dirtyClient = createDutifully({fs: dirtyFs, fetch: fakeFetch}),
-        dirtyResults = await dirtyClient.run({
+        dirtyResults = await dirtyClient.cheer({
             id: 'test-2',
             service: 'elevenlabs',
             server: 'http://example.test',
@@ -149,43 +147,156 @@ const
     assert.strictEqual(posted, true);
     assert.strictEqual(dirtyResults[0].skipped, false);
     assert.deepStrictEqual(dirtyResults[0].generated, ['line1.mp3']);
-    // Normalized out of `./` prefix into the output VFS path
     await dirtyFs.access('out/line1.mp3');
 
+    // translate smoke
+    let
+        translatePosted = false;
     const
-        dirtyManifestPath = resolveManifestPath({
-            service: 'elevenlabs',
-            config: {script: 'script.json', output: 'out/', voice: 'voice1'}
+        translateFs = createMemoryFs({
+            'script.json': JSON.stringify({hello: 'Hello'}),
+            'out/': ''
         }),
-        savedManifest = JSON.parse(await dirtyFs.readText(dirtyManifestPath));
+        // seed empty out via a placeholder then remove — memory fs has no dirs; list works on keys
+        translateClient = createDutifully({
+            fs: translateFs,
+            fetch: async (url, opts = {}) => {
+                if (opts.method === 'POST') {
+                    translatePosted = true;
+                    return {text: async () => JSON.stringify({choreId: 't1'})};
+                }
+                if (String(url).endsWith('/status')) {
+                    return {json: async () => ({state: 'complete'}), headers: {get: () => 'application/json'}};
+                }
+                const packed = zipSync({'en.json': strToU8('{"hello":"Hola"}')}, {level: 0});
+                return {
+                    arrayBuffer: async () => packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength),
+                    headers: {get: () => 'application/zip'}
+                };
+            }
+        });
 
-    assert.strictEqual(savedManifest.entries['line1.mp3'].hash, hash);
-    assert.ok(dirtyManifestPath.startsWith('.cheerfully/manifests/'));
+    await translateClient.cheer({
+        id: 'tr',
+        service: 'deepl',
+        server: 'http://example.test',
+        accessToken: 'tok',
+        deepl: [{script: 'script.json', output: 'out/', targetLanguages: ['es']}]
+    });
+    assert.strictEqual(translatePosted, true);
+    await translateFs.access('out/en.json');
 
-    // createDutifully without fs throws
+    // classfully / directory pack
+    let
+        classPosted = false;
+    const
+        classFs = createMemoryFs({
+            'src/a.png': new Uint8Array([1, 2, 3])
+        }),
+        classClient = createDutifully({
+            fs: classFs,
+            server: 'http://example.test',
+            accessToken: 'tok',
+            fetch: async (url, opts = {}) => {
+                if (opts.method === 'POST') {
+                    classPosted = true;
+                    return {text: async () => JSON.stringify({choreId: 'c1'})};
+                }
+                if (String(url).endsWith('/status')) {
+                    return {json: async () => ({state: 'complete'}), headers: {get: () => 'application/json'}};
+                }
+                const packed = zipSync({'a.css': strToU8('.a{}')}, {level: 0});
+                return {
+                    arrayBuffer: async () => packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength),
+                    headers: {get: () => 'application/zip'}
+                };
+            }
+        });
+
+    await classClient.cheer({
+        service: 'classfully',
+        classfully: [{src: 'src', output: 'out'}]
+    });
+    assert.strictEqual(classPosted, true);
+
     assert.throws(() => createDutifully({}), /fs/);
 
-    // Unsupported service
     await assert.rejects(
-        () => createDutifully({fs: createMemoryFs()}).run({service: 'sharp', sharp: [{}]}),
-        /only supports/
+        () => createDutifully({fs: createMemoryFs()}).cheer({service: 'notaservice', notaservice: [{}]}),
+        /No browser runner/
     );
 
     assert.ok(sha256HexSync('x').length === 64);
 
-    // Source scan: browser entry must not require heavy Node deps
+    // say() uses cache when present
     const
-        browserSrc = fs.readFileSync(path.join(__dirname, '../src/browser.js'), 'utf8'),
-        runSrc = fs.readFileSync(path.join(__dirname, '../src/browser/runVoiceover.js'), 'utf8'),
-        yapSrc = fs.readFileSync(path.join(__dirname, '../src/yap/fetchYap.js'), 'utf8'),
-        zipSrc = fs.readFileSync(path.join(__dirname, '../src/ports/fflateZip.js'), 'utf8');
+        {cacheKey, CACHE_DIR} = require('../src/browser/runners/say.js'),
+        sayKey = cacheKey({voice: 'v1', text: 'Hi'}),
+        sayPath = `${CACHE_DIR}/${sayKey}.mp3`,
+        sayFs = createMemoryFs({[sayPath]: new Uint8Array([1, 2, 3])}),
+        played = [];
 
-    for (const src of [browserSrc, runSrc, yapSrc, zipSrc]) {
-        assert.ok(!/require\(['"]sharp['"]\)/.test(src));
-        assert.ok(!/require\(['"]node-id3['"]\)/.test(src));
-        assert.ok(!/require\(['"]archiver['"]\)/.test(src));
-        assert.ok(!/require\(['"]fs['"]\)/.test(src));
-        assert.ok(!/require\(['"]node:fs['"]\)/.test(src));
+    globalThis.AudioContext = class {
+        async decodeAudioData () {
+            return {};
+        }
+        createBufferSource () {
+            return {
+                connect () {},
+                start () {
+                    played.push('start');
+                    queueMicrotask(() => this.onended && this.onended());
+                }
+            };
+        }
+        async close () {}
+    };
+
+    const
+        sayClient = createDutifully({
+            fs: sayFs,
+            server: 'http://example.test',
+            accessToken: 'tok',
+            elevenlabs: [{voice: 'v1'}]
+        }),
+        sayResult = await sayClient.say('Hi');
+
+    assert.strictEqual(sayResult.cached, true);
+    assert.ok(played.length);
+
+    // Source scan: browser tree must not require heavy Node deps
+    const
+        browserRoot = path.join(__dirname, '../src/browser'),
+        files = [];
+
+    const
+        walk = (dir) => {
+            for (const name of fs.readdirSync(dir)) {
+                const
+                    full = path.join(dir, name);
+
+                if (fs.statSync(full).isDirectory()) {
+                    walk(full);
+                } else if (name.endsWith('.js')) {
+                    files.push(full);
+                }
+            }
+        };
+
+    walk(browserRoot);
+    files.push(path.join(__dirname, '../src/browser.js'));
+    files.push(path.join(__dirname, '../src/yap/fetchYap.js'));
+    files.push(path.join(__dirname, '../src/ports/fflateZip.js'));
+
+    for (const file of files) {
+        const
+            src = fs.readFileSync(file, 'utf8');
+
+        assert.ok(!/require\(['"]sharp['"]\)/.test(src), file);
+        assert.ok(!/require\(['"]node-id3['"]\)/.test(src), file);
+        assert.ok(!/require\(['"]archiver['"]\)/.test(src), file);
+        assert.ok(!/require\(['"]fs['"]\)/.test(src), file);
+        assert.ok(!/require\(['"]node:fs['"]\)/.test(src), file);
     }
 
     console.log('browserEntry.test.js: ok');

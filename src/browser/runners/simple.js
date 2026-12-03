@@ -1,0 +1,149 @@
+/**
+ * Easy browser runners: translate, metadata, classfully, rasterize, ffmpeg.
+ * Zip + Yap; no client-side dirty checks (match Node stub behavior).
+ */
+
+const
+    {applyServiceAuth} = require('../../helpers/applyServiceAuth'),
+    {runYap} = require('../../yap/fetchYap'),
+    {packDirectory} = require('../packVfs'),
+    {leafName} = require('../paths'),
+    {writeResults} = require('../writeResults'),
+    MATRIX_EXTS = new Set(['csv', 'tsv']),
+    runDirectoryJob = async ({
+        cheerfullyService,
+        jobConfig,
+        contents,
+        fsPort,
+        zip,
+        fetchImpl,
+        onStatus
+    }) => {
+        const
+            config = applyServiceAuth({...jobConfig}, contents, cheerfullyService),
+            output = config.output || './output/',
+            src = config.src,
+            extraFiles = src ? await packDirectory(fsPort, src) : {};
+
+        const
+            resultFiles = await runYap({
+                server: contents.server,
+                accessToken: contents.accessToken,
+                service: cheerfullyService,
+                config,
+                extraFiles,
+                zip,
+                fetchImpl,
+                onStatus
+            });
+
+        await writeResults(fsPort, output, resultFiles);
+        console.log(`Cheerfully completed "${contents.id}-${cheerfullyService}"`);
+        return {skipped: false};
+    },
+    runTranslateJob = async ({
+        cheerfullyService,
+        jobConfig,
+        contents,
+        fsPort,
+        zip,
+        fetchImpl,
+        onStatus
+    }) => {
+        const
+            config = applyServiceAuth({...jobConfig}, contents, cheerfullyService),
+            output = config.output || './output/',
+            scriptPath = config.script,
+            extraFiles = {};
+
+        if (scriptPath) {
+            const
+                base = leafName(scriptPath),
+                ext = base.includes('.') ? base.slice(base.lastIndexOf('.') + 1).toLowerCase() : '',
+                stem = base.replace(/\.[^.]+$/, '');
+
+            config.basename = config.basename ?? stem;
+
+            if (!config.format && !config.exports) {
+                config.format = MATRIX_EXTS.has(ext) ? ext : 'json';
+            }
+
+            if (MATRIX_EXTS.has(ext)) {
+                config.matrixFile = base;
+                delete config.script;
+                extraFiles[base] = await fsPort.readBytes(scriptPath);
+            } else {
+                const
+                    text = await fsPort.readText(scriptPath);
+
+                config.files = {
+                    ...(config.files || {}),
+                    ...JSON.parse(text)
+                };
+                delete config.script;
+            }
+        }
+
+        const
+            resultFiles = await runYap({
+                server: contents.server,
+                accessToken: contents.accessToken,
+                service: cheerfullyService,
+                config,
+                extraFiles,
+                zip,
+                fetchImpl,
+                onStatus
+            });
+
+        await writeResults(fsPort, output, resultFiles);
+        console.log(`Cheerfully completed "${contents.id}-${cheerfullyService}"`);
+        return {skipped: false};
+    },
+    runMetadataJob = async ({
+        cheerfullyService,
+        jobConfig,
+        contents,
+        fsPort,
+        zip,
+        fetchImpl,
+        onStatus,
+        mediaFiles = []
+    }) => {
+        const
+            config = applyServiceAuth({...jobConfig}, contents, cheerfullyService),
+            output = config.output || './output/',
+            src = config.src;
+        let
+            extraFiles = {};
+
+        if (mediaFiles.length) {
+            for (const {path: filePath, name} of mediaFiles) {
+                extraFiles[name || leafName(filePath)] = await fsPort.readBytes(filePath);
+            }
+        } else if (src) {
+            extraFiles = await packDirectory(fsPort, src);
+        }
+
+        const
+            resultFiles = await runYap({
+                server: contents.server,
+                accessToken: contents.accessToken,
+                service: 'metadata',
+                config,
+                extraFiles,
+                zip,
+                fetchImpl,
+                onStatus
+            });
+
+        await writeResults(fsPort, output, resultFiles);
+        console.log(`Cheerfully completed "${contents.id}-metadata"`);
+        return {skipped: false};
+    };
+
+module.exports = {
+    runDirectoryJob,
+    runTranslateJob,
+    runMetadataJob
+};

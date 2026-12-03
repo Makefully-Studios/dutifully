@@ -1,36 +1,67 @@
 /**
  * Browser entry for @makefully/dutifully/browser
  *
- * Manifest-only VO diffs + Yap via fetch/fflate. Never imports sharp, node-id3, archiver, or Node fs.
+ * createDutifully({ fs }).cheer() / .say() — Node-parallel API with injected VFS.
+ * Never imports sharp, node-id3, archiver, or Node fs.
  */
 
 const
-    {runVoiceover} = require('./browser/runVoiceover'),
+    {send} = require('./browser/send'),
+    {runSay} = require('./browser/runners/say'),
     {createMemoryFs} = require('./ports/memoryFs'),
     {createFflateZip} = require('./ports/fflateZip'),
-    {MANIFEST_FILENAME} = require('./helpers/manifest'),
+    {MANIFEST_FILENAME, DEFAULT_MANIFEST_DIR, resolveManifestPath} = require('./helpers/manifest'),
     /**
      * @param {object} options
-     * @param {object} options.fs injected VFS ({readText, writeText, readBytes, writeBytes, list, remove, mkdir, access})
+     * @param {object} options.fs injected VFS
      * @param {typeof fetch} [options.fetch]
      * @param {(msg: string) => void} [options.onStatus]
+     * @param {string} [options.server]
+     * @param {string} [options.accessToken]
+     * @param {object} [options.auth]
+     * @param {object|object[]} [options.elevenlabs] default voice job for say()
+     * @param {string} [options.id]
      */
     createDutifully = (options = {}) => {
         if (!options.fs) {
             throw new Error('createDutifully({ fs }) requires an fs port (e.g. createMemoryFs()).');
         }
 
+        const
+            ports = {
+                fs: options.fs,
+                fetch: options.fetch,
+                onStatus: options.onStatus
+            },
+            defaults = {
+                server: options.server,
+                accessToken: options.accessToken,
+                auth: options.auth,
+                elevenlabs: options.elevenlabs,
+                id: options.id ?? 'browser'
+            },
+            mergeContents = (contents = {}) => ({
+                ...defaults,
+                ...contents,
+                auth: contents.auth ?? defaults.auth,
+                server: contents.server ?? defaults.server,
+                accessToken: contents.accessToken ?? defaults.accessToken
+            });
+
         return {
             /**
-             * Run voiceover / elevenlabs / polly jobs from a cheerfully-like contents object.
+             * Run a Cheerfully service job set (same spirit as Node cheer()).
              * @param {object} contents
              */
-            run (contents) {
-                return runVoiceover(contents, {
-                    fs: options.fs,
-                    fetch: options.fetch,
-                    onStatus: options.onStatus
-                });
+            cheer (contents) {
+                return send(mergeContents(contents), ports);
+            },
+            /**
+             * Speak a short phrase (same spirit as Node cheer.say()).
+             * @param {string|object} textOrArgs
+             */
+            say (textOrArgs) {
+                return runSay(textOrArgs, ports, defaults);
             }
         };
     };
@@ -40,5 +71,6 @@ module.exports = {
     createMemoryFs,
     createFflateZip,
     MANIFEST_FILENAME,
-    runVoiceover
+    DEFAULT_MANIFEST_DIR,
+    resolveManifestPath
 };

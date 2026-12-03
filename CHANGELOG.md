@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 1.28.0
+
+### Added
+
+- Full browser service parity via `createDutifully({ fs }).cheer()` / `.say()` — all Node services and umbrellas (translate, lipsync, images, transcription, metadata, ffmpeg, etc.).
+- Browser factory credential defaults (`server`, `accessToken`, `auth`) with per-call overrides.
+- Browser `say()` using VFS cache + Web Audio (no `node-web-audio-api`).
+- Shared browser kernel: VFS pack helpers, manifest-only image/audio diffs, zip path normalization.
+
+### Changed
+
+- Browser entry API: prefer `.cheer()` over the earlier `.run()` name (VO-only era).
+
 ## 1.27.1
 
 ### Fixed
