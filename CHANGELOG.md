@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Manifest-first diffs for Sharp, Packfully, and Stackfully (same dual embed fallback as VO on Node 1.x).
+
 ## 1.26.0
 
 ### Added

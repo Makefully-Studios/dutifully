@@ -5,10 +5,17 @@ const
         HASH_KEYS,
         hashPayload,
         fileContentHash,
-        checkImageOutputs,
         writeImageHashes,
         listImageFiles
     } = require('../helpers/imageHash'),
+    {assessImageOutputs, manifestUpdatesFor} = require('../helpers/imageDiff'),
+    {
+        loadManifest,
+        saveManifest,
+        mergeManifest,
+        createManifest
+    } = require('../helpers/manifest'),
+    {createNodeFs} = require('../ports/nodeFs'),
     {ensureDir} = require('../helpers/dirs'),
     HASH_KEY = HASH_KEYS.stackfully,
     collectLayerInputs = (layers = []) => {
@@ -25,9 +32,15 @@ const
         return names;
     },
     Stackfully = class Stackfully extends Cheer {
+        constructor (data) {
+            super(data);
+            this.diffMode = data.diffMode ?? data.contents?.diffMode ?? 'dual';
+            this.fsPort = data.fsPort ?? createNodeFs();
+        }
+
         async checkDifference () {
             const
-                {config} = this,
+                {config, diffMode, fsPort} = this,
                 {src, output, options = {}, outputs = {}, files: fileOptions = {}} = config;
 
             if (!src || !output) {
@@ -42,7 +55,10 @@ const
                 sourceHashes = {},
                 staleOutputs = {},
                 hashes = {},
-                names = Object.keys(outputs);
+                names = Object.keys(outputs),
+                manifest = await loadManifest(fsPort, output);
+
+            this.manifest = manifest;
 
             for (const name of sourceFiles) {
                 sourceHashes[name] = await fileContentHash(path.join(src, name));
@@ -77,15 +93,17 @@ const
                         recipe,
                         layers: layerHashes
                     }),
-                    {missing} = await checkImageOutputs({
+                    {current} = await assessImageOutputs({
+                        mode: diffMode,
                         outputDir: output,
                         expectedOutputs: [outName],
                         inputHash,
-                        hashKey: HASH_KEY
+                        hashKey: HASH_KEY,
+                        manifest
                     });
 
                 hashes[outName] = inputHash;
-                if (missing.length) {
+                if (!current) {
                     staleOutputs[outName] = recipe;
                 }
             }
@@ -117,9 +135,10 @@ const
 
         async afterExport (...args) {
             const
-                {config, updateList, inputHashes} = this,
+                {config, updateList, inputHashes, fsPort, service} = this,
                 {output, outputs = {}} = config,
-                list = updateList ?? Object.keys(outputs);
+                list = updateList ?? Object.keys(outputs),
+                updates = {};
 
             for (const name of list) {
                 const
@@ -134,7 +153,22 @@ const
                     inputHash,
                     hashKey: HASH_KEY
                 });
+                Object.assign(updates, manifestUpdatesFor([name], inputHash, HASH_KEY));
             }
+
+            if (Object.keys(updates).length) {
+                const
+                    next = mergeManifest(
+                        this.manifest ?? createManifest(service),
+                        updates,
+                        [],
+                        service
+                    );
+
+                await saveManifest(fsPort, output, next);
+                this.manifest = next;
+            }
+
             super.afterExport(...args);
         }
     };

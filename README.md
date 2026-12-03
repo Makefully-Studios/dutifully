@@ -92,12 +92,12 @@ Omit `only` to run every listing for that service (unchanged). Jobs without an `
 
 ### Manifest diffs (`cheerfully-manifest.json`)
 
-Dutifully records per-output content hashes in `cheerfully-manifest.json` inside each job’s `output` directory. Unchanged units skip Yap entirely (no chore).
+Dutifully records per-output content hashes in `cheerfully-manifest.json` inside each job’s `output` directory. Unchanged units skip Yap entirely (no chore). Used for **voiceover** (ElevenLabs/Polly) and **image** services (Sharp, Packfully, Stackfully).
 
-- **Primary signal:** manifest entry hash matches the expected generation hash.
-- **Node (1.x compat):** if there is no manifest entry, Dutifully still falls back to reading embedded `GenerationHash` (ID3) / image embeds so existing trees keep skipping work. Preferring a matching manifest over a disagreeing embed. **Embed reads are deprecated** and will be removed in the next major version.
+- **Primary signal:** manifest entry hash matches the expected generation / input hash.
+- **Node (1.x compat):** if there is no manifest entry, Dutifully still falls back to reading embedded `GenerationHash` (ID3) or `CheerfullySharpHash` / `CheerfullyPackfullyHash` / `CheerfullyStackfullyHash` so existing trees keep skipping work. A matching manifest wins over a disagreeing embed. **Embed reads are deprecated** and will be removed in the next major version.
 - **Browser:** manifest only — never reads ID3/XMP embeds.
-- Cheerfully may still stamp embeds server-side for its own use; clients should not rely on that for skip decisions going forward.
+- Cheerfully may still stamp embeds server-side for its own use; clients should not rely on that for skip decisions going forward. Node still writes embeds after image exports for compat until the next major.
 
 ### Browser (`@makefully/dutifully/browser`)
 

@@ -5,10 +5,17 @@ const
         HASH_KEYS,
         hashPayload,
         fileContentHash,
-        checkImageOutputs,
         writeImageHashes,
         listImageFiles
     } = require('../helpers/imageHash'),
+    {assessImageOutputs, manifestUpdatesFor} = require('../helpers/imageDiff'),
+    {
+        loadManifest,
+        saveManifest,
+        mergeManifest,
+        createManifest
+    } = require('../helpers/manifest'),
+    {createNodeFs} = require('../ports/nodeFs'),
     {ensureDir, readdirOrEmpty} = require('../helpers/dirs'),
     {resolveJobExports} = require('../helpers/jobExports'),
     HASH_KEY = HASH_KEYS.packfully,
@@ -54,9 +61,15 @@ const
         return [...new Set(list.map(packfullyAlias))];
     },
     Packfully = class Packfully extends Cheer {
+        constructor (data) {
+            super(data);
+            this.diffMode = data.diffMode ?? data.contents?.diffMode ?? 'dual';
+            this.fsPort = data.fsPort ?? createNodeFs();
+        }
+
         async checkDifference () {
             const
-                {config} = this,
+                {config, diffMode, fsPort} = this,
                 {src, output, options = {}, format, exports: exportList, files: fileOptions = {}} = config;
 
             if (!src || !output) {
@@ -86,18 +99,22 @@ const
                     .filter((name) => name.startsWith(`${prefix}-`) && name.endsWith('.png'))
                     .sort(),
                 expected = existing.length ? existing : [`${prefix}-0.png`],
-                {missing, present} = await checkImageOutputs({
+                manifest = await loadManifest(fsPort, output),
+                {current, missing, present} = await assessImageOutputs({
+                    mode: diffMode,
                     outputDir: output,
                     expectedOutputs: expected,
                     inputHash,
-                    hashKey: HASH_KEY
+                    hashKey: HASH_KEY,
+                    manifest
                 });
 
             this.inputHash = inputHash;
             this.prefix = prefix;
+            this.manifest = manifest;
 
             // Skip only when we already have atlas PNGs and every one matches.
-            if (existing.length && missing.length === 0 && present.length === existing.length) {
+            if (existing.length && current && missing.length === 0 && present.length === existing.length) {
                 throw new Error('All packfully outputs already up to date.');
             }
         }
@@ -114,7 +131,7 @@ const
 
         async afterExport (...args) {
             const
-                {config, inputHash, prefix = 'packed'} = this,
+                {config, inputHash, prefix = 'packed', fsPort, service} = this,
                 {output} = config;
 
             if (!output || !inputHash) {
@@ -132,6 +149,23 @@ const
                 inputHash,
                 hashKey: HASH_KEY
             });
+
+            // Drop prior atlas entries for this prefix that were removed, then stamp current set.
+            const
+                prior = this.manifest?.entries ?? {},
+                remove = Object.keys(prior).filter(
+                    (name) => name.startsWith(`${prefix}-`) && name.endsWith('.png') && !atlases.includes(name)
+                ),
+                next = mergeManifest(
+                    this.manifest ?? createManifest(service),
+                    manifestUpdatesFor(atlases, inputHash, HASH_KEY),
+                    remove,
+                    service
+                );
+
+            await saveManifest(fsPort, output, next);
+            this.manifest = next;
+
             super.afterExport(...args);
         }
     };

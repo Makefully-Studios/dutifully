@@ -5,11 +5,18 @@ const
         HASH_KEYS,
         hashPayload,
         fileContentHash,
-        checkImageOutputs,
         writeImageHashes,
         listImageFiles,
         predictSharpOutputs
     } = require('../helpers/imageHash'),
+    {assessImageOutputs, manifestUpdatesFor} = require('../helpers/imageDiff'),
+    {
+        loadManifest,
+        saveManifest,
+        mergeManifest,
+        createManifest
+    } = require('../helpers/manifest'),
+    {createNodeFs} = require('../ports/nodeFs'),
     {ensureDir} = require('../helpers/dirs'),
     HASH_KEY = HASH_KEYS.sharp,
     RESIZE_KEYS = ['width', 'height', 'fit', 'withoutEnlargement', 'position', 'background', 'kernel'],
@@ -41,9 +48,15 @@ const
         return raw.options ? {...raw, ...raw.options} : raw;
     },
     Sharp = class Sharp extends Cheer {
+        constructor (data) {
+            super(data);
+            this.diffMode = data.diffMode ?? data.contents?.diffMode ?? 'dual';
+            this.fsPort = data.fsPort ?? createNodeFs();
+        }
+
         async checkDifference () {
             const
-                {config} = this,
+                {config, diffMode, fsPort} = this,
                 {src, output, options = {}, files: fileOptions = {}} = config;
 
             if (!src || !output) {
@@ -57,7 +70,10 @@ const
                 sources = await listImageFiles(src),
                 stale = [],
                 updateMap = {},
-                hashes = {};
+                hashes = {},
+                manifest = await loadManifest(fsPort, output);
+
+            this.manifest = manifest;
 
             for (const name of sources) {
                 const
@@ -68,15 +84,17 @@ const
                         options: merged
                     }),
                     expected = predictSharpOutputs(name, merged),
-                    {missing} = await checkImageOutputs({
+                    {current, missing} = await assessImageOutputs({
+                        mode: diffMode,
                         outputDir: output,
                         expectedOutputs: expected,
                         inputHash,
-                        hashKey: HASH_KEY
+                        hashKey: HASH_KEY,
+                        manifest
                     });
 
                 hashes[name] = {inputHash, expected};
-                if (missing.length) {
+                if (!current || missing.length) {
                     stale.push(name);
                     updateMap[name] = expected;
                 }
@@ -127,9 +145,10 @@ const
 
         async afterExport (...args) {
             const
-                {config, updateList, updateMap, inputHashes} = this,
+                {config, updateList, updateMap, inputHashes, fsPort, service} = this,
                 {output, src} = config,
-                list = updateList ?? (src ? await listImageFiles(src) : []);
+                list = updateList ?? (src ? await listImageFiles(src) : []),
+                updates = {};
 
             for (const name of list) {
                 const
@@ -146,7 +165,22 @@ const
                     inputHash,
                     hashKey: HASH_KEY
                 });
+                Object.assign(updates, manifestUpdatesFor(expected, inputHash, HASH_KEY));
             }
+
+            if (Object.keys(updates).length) {
+                const
+                    next = mergeManifest(
+                        this.manifest ?? createManifest(service),
+                        updates,
+                        [],
+                        service
+                    );
+
+                await saveManifest(fsPort, output, next);
+                this.manifest = next;
+            }
+
             super.afterExport(...args);
         }
     };
