@@ -124,9 +124,9 @@ const
                 };
             }
 
-            // download zip with line1.mp3
+            // Cheerfully names VO zip entries `./line1.mp3` (path default './')
             const
-                packed = zipSync({'line1.mp3': strToU8('mp3bytes')}, {level: 0});
+                packed = zipSync({'./line1.mp3': strToU8('mp3bytes')}, {level: 0});
 
             return {
                 arrayBuffer: async () => packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength),
@@ -149,6 +149,8 @@ const
     assert.strictEqual(posted, true);
     assert.strictEqual(dirtyResults[0].skipped, false);
     assert.deepStrictEqual(dirtyResults[0].generated, ['line1.mp3']);
+    // Normalized out of `./` prefix into the output VFS path
+    await dirtyFs.access('out/line1.mp3');
 
     const
         dirtyManifestPath = resolveManifestPath({

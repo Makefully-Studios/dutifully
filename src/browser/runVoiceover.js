@@ -23,15 +23,25 @@ const
         polly: 'Amazon Polly'
     },
     BROWSER_SERVICES = new Set(['voiceover', 'elevenlabs', 'polly']),
+    /**
+     * Cheerfully zip entries are often `./id.mp3`; Node fs collapses that,
+     * but a VFS will not unless we normalize.
+     */
+    normalizeZipPath = (name) => String(name || '')
+        .replace(/\\/g, '/')
+        .split('/')
+        .filter((part) => part && part !== '.')
+        .join('/'),
     pathJoin = (dir, name) => {
         if (!dir) {
-            return name;
+            return normalizeZipPath(name);
         }
 
         const
-            base = String(dir).replace(/\\/g, '/');
+            base = String(dir).replace(/\\/g, '/').replace(/\/+$/, ''),
+            leaf = normalizeZipPath(name);
 
-        return base.endsWith('/') ? `${base}${name}` : `${base}/${name}`;
+        return leaf ? `${base}/${leaf}` : base;
     },
     mapReduction = (map, list) => list.reduce((obj, file) => {
         const
@@ -137,32 +147,83 @@ const
         await fsPort.mkdir(output);
 
         const
-            updates = {};
+            updates = {},
+            written = new Set(),
+            logErrors = [],
+            decodeText = (bytes) => (typeof bytes === 'string'
+                ? bytes
+                : new TextDecoder().decode(bytes)),
+            leafName = (name) => {
+                const
+                    n = normalizeZipPath(name);
 
-        for (const [name, bytes] of Object.entries(resultFiles)) {
-            if (name === MANIFEST_FILENAME) {
+                return n.includes('/') ? n.slice(n.lastIndexOf('/') + 1) : n;
+            };
+
+        for (const [rawName, bytes] of Object.entries(resultFiles)) {
+            const
+                name = normalizeZipPath(rawName),
+                base = leafName(name);
+
+            if (!name) {
+                continue;
+            }
+
+            if (base === 'log.json') {
+                try {
+                    const
+                        log = JSON.parse(decodeText(bytes));
+
+                    if (log?.errors?.length) {
+                        logErrors.push(...(Array.isArray(log.errors) ? log.errors : [log.errors]));
+                    }
+                } catch (e) { /* ignore bad log.json */ }
+                continue;
+            }
+
+            if (base === MANIFEST_FILENAME) {
                 continue;
             }
 
             await fsPort.writeBytes(pathJoin(output, name), bytes);
+            written.add(name);
 
-            if (name.endsWith('.mp3') && missing.includes(name)) {
+            if (base.endsWith('.mp3') && (missing.includes(base) || missing.includes(name))) {
                 const
-                    id = name.substring(0, name.length - 4);
+                    id = base.substring(0, base.length - 4),
+                    manifestKey = missing.includes(base) ? base : name;
 
                 if (expectedHashes[id]) {
-                    updates[name] = {hash: expectedHashes[id], key: 'GenerationHash'};
+                    updates[manifestKey] = {hash: expectedHashes[id], key: 'GenerationHash'};
                 }
                 console.log(`Voice generated for "${id}".`);
             }
         }
 
+        const
+            stillMissing = [];
+
         for (const filename of missing) {
             try {
                 await fsPort.access(pathJoin(output, filename));
             } catch (e) {
-                throw new Error(`Voice export missing "${filename}".`);
+                try {
+                    await fsPort.access(pathJoin(output, leafName(filename)));
+                } catch (e2) {
+                    stillMissing.push(filename);
+                }
             }
+        }
+
+        if (stillMissing.length) {
+            const
+                detail = logErrors.length ? ` Server errors: ${logErrors.join('; ')}` : '',
+                list = stillMissing.length === 1
+                    ? `"${stillMissing[0]}"`
+                    : `${stillMissing.length} files (${stillMissing.join(', ')})`,
+                got = written.size ? ` Got: ${[...written].join(', ')}.` : '';
+
+            throw new Error(`Voice export missing ${list}.${got}${detail}`);
         }
 
         nextManifest = mergeManifest(nextManifest, updates, [], cheerfullyService);

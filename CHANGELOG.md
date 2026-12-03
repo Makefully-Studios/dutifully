@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.27.1
+
+### Fixed
+
+- Browser VO: normalize Cheerfully zip paths like `./id.mp3` so VFS writes match expected output keys (fixes false "Voice export missing").
+- Browser VO: surface `log.json` errors when expected mp3s are absent from the result zip.
+
 ## 1.27.0
 
 ### Added

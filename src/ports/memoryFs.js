@@ -6,9 +6,9 @@
 const
     normalize = (p) => String(p || '')
         .replace(/\\/g, '/')
-        .replace(/^\.\//, '')
-        .replace(/\/+/g, '/')
-        .replace(/\/$/, '') || '',
+        .split('/')
+        .filter((part) => part && part !== '.')
+        .join('/'),
     createMemoryFs = (seed = {}) => {
         const
             files = new Map();
