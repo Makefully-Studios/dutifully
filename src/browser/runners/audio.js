@@ -103,9 +103,10 @@ const
                 ? await packFiles(fsPort, stale.map((f) => leafName(f)), {root: src})
                 : (src ? await packFiles(fsPort, audioFiles.map(leafName), {root: src}) : {}),
             // When using aggregate json, send all stale audio
-            resultFiles = await runYap({
+            yapResult = await runYap({
                 server: contents.server,
                 accessToken: contents.accessToken,
+                submitHeaders: contents.submitHeaders,
                 service: cheerfullyService,
                 config,
                 extraFiles,
@@ -114,7 +115,7 @@ const
                 onStatus
             });
 
-        await writeResults(fsPort, output || './output/', resultFiles);
+        await writeResults(fsPort, output || './output/', yapResult.files);
 
         const
             updates = {},
@@ -135,7 +136,12 @@ const
             mergeManifest(manifest ?? createManifest(cheerfullyService), updates, [], cheerfullyService)
         );
 
-        return {skipped: false, generated: list.map(leafName)};
+        return {
+            skipped: false,
+            generated: list.map(leafName),
+            choreId: yapResult.choreId,
+            logs: yapResult.logs
+        };
     },
     runLipSyncJob = async (ctx) => {
         const
@@ -177,9 +183,10 @@ const
         const
             toSend = stale.length ? stale : audioFiles,
             extraFiles = await packFiles(fsPort, toSend.map(leafName), {root: src}),
-            resultFiles = await runYap({
+            yapResult = await runYap({
                 server: contents.server,
                 accessToken: contents.accessToken,
+                submitHeaders: contents.submitHeaders,
                 service: cheerfullyService,
                 config,
                 extraFiles,
@@ -188,7 +195,7 @@ const
                 onStatus
             });
 
-        await writeResults(fsPort, output || './output/', resultFiles);
+        await writeResults(fsPort, output || './output/', yapResult.files);
 
         const
             updates = {};
@@ -208,7 +215,12 @@ const
             mergeManifest(manifest ?? createManifest(cheerfullyService), updates, [], cheerfullyService)
         );
 
-        return {skipped: false, generated: toSend.map(leafName)};
+        return {
+            skipped: false,
+            generated: toSend.map(leafName),
+            choreId: yapResult.choreId,
+            logs: yapResult.logs
+        };
     };
 
 module.exports = {

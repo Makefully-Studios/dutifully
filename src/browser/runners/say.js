@@ -6,6 +6,7 @@ const
     {sha256HexSync} = require('../../helpers/sha256'),
     {runYap} = require('../../yap/fetchYap'),
     {applyServiceAuth} = require('../../helpers/applyServiceAuth'),
+    {createFflateZip} = require('../../ports/fflateZip'),
     {pathJoin} = require('../paths'),
     {writeResults} = require('../writeResults'),
     CACHE_DIR = '.cache/tts',
@@ -68,7 +69,7 @@ const
             args = isString ? {} : (textOrArgs ?? {}),
             text = (isString ? textOrArgs : (args.text ?? '')).trim(),
             fsPort = ports.fs,
-            zip = ports.zip,
+            zip = ports.zip ?? createFflateZip(),
             fetchImpl = ports.fetch,
             onStatus = ports.onStatus;
 
@@ -86,6 +87,7 @@ const
                 server: args.server ?? defaults.server,
                 accessToken: args.accessToken ?? defaults.accessToken,
                 auth: args.auth ?? defaults.auth,
+                submitHeaders: args.submitHeaders ?? defaults.submitHeaders,
                 elevenlabs: args.elevenlabs ?? defaults.elevenlabs
             },
             elevenlabsConfig = Array.isArray(contents.elevenlabs)
@@ -127,9 +129,10 @@ const
         delete config.src;
 
         const
-            resultFiles = await runYap({
+            yapResult = await runYap({
                 server: contents.server,
                 accessToken: contents.accessToken,
+                submitHeaders: contents.submitHeaders,
                 service: 'elevenlabs',
                 config,
                 zip,
@@ -137,7 +140,7 @@ const
                 onStatus
             });
 
-        await writeResults(fsPort, CACHE_DIR, resultFiles);
+        await writeResults(fsPort, CACHE_DIR, yapResult.files);
 
         try {
             await fsPort.access(mp3Path);
@@ -146,7 +149,12 @@ const
         }
 
         await playMp3Bytes(await fsPort.readBytes(mp3Path));
-        return {cached: false, path: mp3Path};
+        return {
+            cached: false,
+            path: mp3Path,
+            choreId: yapResult.choreId,
+            logs: yapResult.logs
+        };
     };
 
 module.exports = {

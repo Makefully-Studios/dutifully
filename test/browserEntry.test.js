@@ -107,12 +107,14 @@ const
         });
 
     let
-        posted = false;
+        posted = false,
+        postHeaders = null;
 
     const
         fakeFetch = async (url, opts = {}) => {
             if (opts.method === 'POST') {
                 posted = true;
+                postHeaders = opts.headers || {};
                 return {text: async () => JSON.stringify({choreId: 'chore-1'})};
             }
 
@@ -137,6 +139,10 @@ const
             service: 'elevenlabs',
             server: 'http://example.test',
             accessToken: 'tok',
+            submitHeaders: {
+                'x-showfully-retain-folder': 'MyFolder',
+                'x-showfully-folder-id': 'g_hash'
+            },
             elevenlabs: [{
                 script: 'script.json',
                 output: 'out/',
@@ -145,7 +151,11 @@ const
         });
 
     assert.strictEqual(posted, true);
+    assert.strictEqual(postHeaders['x-showfully-retain-folder'], 'MyFolder');
+    assert.strictEqual(postHeaders['x-showfully-folder-id'], 'g_hash');
     assert.strictEqual(dirtyResults[0].skipped, false);
+    assert.strictEqual(dirtyResults[0].choreId, 'chore-1');
+    assert.ok(Array.isArray(dirtyResults[0].logs));
     assert.deepStrictEqual(dirtyResults[0].generated, ['line1.mp3']);
     await dirtyFs.access('out/line1.mp3');
 
@@ -298,6 +308,18 @@ const
         assert.ok(!/require\(['"]fs['"]\)/.test(src), file);
         assert.ok(!/require\(['"]node:fs['"]\)/.test(src), file);
     }
+
+    // ESM browser bundle must exist and export the factory
+    const
+        esmPath = path.join(__dirname, '../dist/browser.mjs');
+
+    assert.ok(fs.existsSync(esmPath), 'dist/browser.mjs missing — run npm run build');
+
+    const
+        esm = await import(`file://${esmPath.replace(/\\/g, '/')}`);
+
+    assert.strictEqual(typeof esm.createDutifully, 'function');
+    assert.strictEqual(typeof esm.createMemoryFs, 'function');
 
     console.log('browserEntry.test.js: ok');
 })().catch((e) => {

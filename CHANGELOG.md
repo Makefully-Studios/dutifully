@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 1.29.0
+
+### Added
+
+- ESM browser bundle at `@makefully/dutifully/browser` (`import` → `dist/browser.mjs`; `require` still uses CJS `src/browser.js`).
+- Yap `runYap` / browser `cheer()` job results now include `choreId` and `logs` alongside VFS writes.
+- Optional `submitHeaders` on `createDutifully({ … })` and per-call `cheer()` / `say()` — merged into the Yap POST only (for hosts that need extra submit headers such as folder retain).
+
+### Changed
+
+- `runYap` return shape is `{ choreId, files, logs }` (was a bare files map). Browser runners updated accordingly.
+
 ## 1.28.0
 
 ### Added

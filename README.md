@@ -127,7 +127,7 @@ Add `.cheerfully/` to `.gitignore` when manifests are local cache only; commit t
 
 Full Cheerfully client for the browser with the same service surface as Node `cheer` / `cheer.say`. You inject a virtual filesystem (Map, OPFS, IndexedDB wrapper, etc.); Dutifully does not pick storage for you. Requires CORS on your Cheerfully/Showfully origin for browser `fetch` + `Authorization: Bearer`.
 
-Diffs are **manifest-only** (no ID3/XMP reads). Credentials come from the factory and/or each `cheer()` call — there is no `env-cheerfully.json` in the browser.
+The `import` condition resolves to a prebuilt ESM bundle (`dist/browser.mjs`); `require('@makefully/dutifully/browser')` still loads the CJS source graph. Diffs are **manifest-only** (no ID3/XMP reads). Credentials come from the factory and/or each `cheer()` call — there is no `env-cheerfully.json` in the browser.
 
 ```javascript
 import {
@@ -141,11 +141,15 @@ const client = createDutifully({
     server: 'https://cheerfully.example',
     accessToken: session.showfullyToken,
     auth: { elevenlabs: { apiKey: session.elevenKey } },
+    // Optional: extra headers on Yap POST only (e.g. host-specific retain/folder ids)
+    submitHeaders: {
+        'x-showfully-retain-folder': 'MyFolder'
+    },
     elevenlabs: [{ voice: '…' }] // defaults for say()
 });
 
 // Parallel to Node: cheer({ service, …jobs })
-await client.cheer({
+const [job] = await client.cheer({
     service: 'voiceover',
     voiceover: [{
         id: 'en',
@@ -155,6 +159,7 @@ await client.cheer({
         provider: 'elevenlabs'
     }]
 });
+// job.choreId / job.logs when a Yap chore ran; results are also written into `fs`
 
 await client.cheer({ service: 'packfully', packfully: [/* … */] });
 await client.cheer({ service: 'lipsync', lipsync: [/* … */] });

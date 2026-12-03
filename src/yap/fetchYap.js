@@ -20,10 +20,11 @@ const
      * @param {string} opts.service
      * @param {object} opts.config job config JSON
      * @param {Record<string, Uint8Array|string>} [opts.extraFiles] additional zip entries
+     * @param {Record<string, string>} [opts.submitHeaders] extra headers on Yap POST only
      * @param {{pack: Function, unpack: Function}} opts.zip
      * @param {typeof fetch} [opts.fetchImpl]
      * @param {(msg: string) => void} [opts.onStatus]
-     * @returns {Promise<Record<string, Uint8Array>>} unpacked files
+     * @returns {Promise<{choreId: string, files: Record<string, Uint8Array>, logs: object[]}>}
      */
     runYap = async ({
         server,
@@ -31,12 +32,17 @@ const
         service,
         config,
         extraFiles = {},
+        submitHeaders = null,
         zip,
         fetchImpl = globalThis.fetch,
         onStatus = (msg) => console.log(msg)
     }) => {
         if (typeof fetchImpl !== 'function') {
             throw new Error('fetch is required for the Yap fetch client.');
+        }
+
+        if (!zip || typeof zip.pack !== 'function' || typeof zip.unpack !== 'function') {
+            throw new Error('runYap requires a zip port with pack() and unpack().');
         }
 
         const
@@ -47,12 +53,14 @@ const
                 ...extraFiles
             },
             body = await zip.pack(files),
+            postHeaders = {
+                'Content-Type': 'application/zip',
+                ...headers,
+                ...(submitHeaders && typeof submitHeaders === 'object' ? submitHeaders : {})
+            },
             postRes = await fetchImpl(base, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/zip',
-                    ...headers
-                },
+                headers: postHeaders,
                 body
             }),
             postText = await postRes.text();
@@ -71,7 +79,8 @@ const
         }
 
         const
-            {choreId} = json;
+            {choreId} = json,
+            logs = [];
 
         if (!choreId) {
             throw new Error('A valid chore id was not returned.');
@@ -103,7 +112,11 @@ const
                             bytes = new Uint8Array(await fallback.arrayBuffer());
 
                         if (isZipMagic(bytes)) {
-                            return zip.unpack(bytes);
+                            return {
+                                choreId,
+                                files: await zip.unpack(bytes),
+                                logs
+                            };
                         }
 
                         throw new Error('Unexpected Yap status response');
@@ -131,7 +144,11 @@ const
                     continue;
                 }
 
-                return zip.unpack(bytes);
+                return {
+                    choreId,
+                    files: await zip.unpack(bytes),
+                    logs
+                };
             }
 
             const
@@ -146,10 +163,11 @@ const
                 try {
                     const
                         logsRes = await fetchImpl(`${base}/${choreId}/logs?after=${logAfter}`, {headers}),
-                        logs = await logsRes.json();
+                        logJson = await logsRes.json();
 
-                    if (logs?.lines?.length) {
-                        logs.lines.forEach((line) => {
+                    if (logJson?.lines?.length) {
+                        logJson.lines.forEach((line) => {
+                            logs.push(line);
                             const
                                 text = line?.message || JSON.stringify(line);
 
@@ -157,7 +175,7 @@ const
                                 onStatus(text);
                             }
                         });
-                        logAfter = logs.after || logAfter;
+                        logAfter = logJson.after || logAfter;
                     }
                 } catch (e) { /* ignore log errors */ }
             }

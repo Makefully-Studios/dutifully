@@ -19,6 +19,7 @@ const
      * @param {string} [options.server]
      * @param {string} [options.accessToken]
      * @param {object} [options.auth]
+     * @param {Record<string, string>} [options.submitHeaders] extra Yap POST headers
      * @param {object|object[]} [options.elevenlabs] default voice job for say()
      * @param {string} [options.id]
      */
@@ -31,12 +32,14 @@ const
             ports = {
                 fs: options.fs,
                 fetch: options.fetch,
-                onStatus: options.onStatus
+                onStatus: options.onStatus,
+                zip: options.zip ?? createFflateZip()
             },
             defaults = {
                 server: options.server,
                 accessToken: options.accessToken,
                 auth: options.auth,
+                submitHeaders: options.submitHeaders,
                 elevenlabs: options.elevenlabs,
                 id: options.id ?? 'browser'
             },
@@ -45,12 +48,14 @@ const
                 ...contents,
                 auth: contents.auth ?? defaults.auth,
                 server: contents.server ?? defaults.server,
-                accessToken: contents.accessToken ?? defaults.accessToken
+                accessToken: contents.accessToken ?? defaults.accessToken,
+                submitHeaders: contents.submitHeaders ?? defaults.submitHeaders
             });
 
         return {
             /**
              * Run a Cheerfully service job set (same spirit as Node cheer()).
+             * Each job result includes choreId / logs when a Yap chore ran.
              * @param {object} contents
              */
             cheer (contents) {

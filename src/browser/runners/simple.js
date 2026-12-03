@@ -26,9 +26,10 @@ const
             extraFiles = src ? await packDirectory(fsPort, src) : {};
 
         const
-            resultFiles = await runYap({
+            yapResult = await runYap({
                 server: contents.server,
                 accessToken: contents.accessToken,
+                submitHeaders: contents.submitHeaders,
                 service: cheerfullyService,
                 config,
                 extraFiles,
@@ -37,9 +38,9 @@ const
                 onStatus
             });
 
-        await writeResults(fsPort, output, resultFiles);
+        await writeResults(fsPort, output, yapResult.files);
         console.log(`Cheerfully completed "${contents.id}-${cheerfullyService}"`);
-        return {skipped: false};
+        return {skipped: false, choreId: yapResult.choreId, logs: yapResult.logs};
     },
     runTranslateJob = async ({
         cheerfullyService,
@@ -85,9 +86,10 @@ const
         }
 
         const
-            resultFiles = await runYap({
+            yapResult = await runYap({
                 server: contents.server,
                 accessToken: contents.accessToken,
+                submitHeaders: contents.submitHeaders,
                 service: cheerfullyService,
                 config,
                 extraFiles,
@@ -96,9 +98,9 @@ const
                 onStatus
             });
 
-        await writeResults(fsPort, output, resultFiles);
+        await writeResults(fsPort, output, yapResult.files);
         console.log(`Cheerfully completed "${contents.id}-${cheerfullyService}"`);
-        return {skipped: false};
+        return {skipped: false, choreId: yapResult.choreId, logs: yapResult.logs};
     },
     runMetadataJob = async ({
         cheerfullyService,
@@ -126,9 +128,10 @@ const
         }
 
         const
-            resultFiles = await runYap({
+            yapResult = await runYap({
                 server: contents.server,
                 accessToken: contents.accessToken,
+                submitHeaders: contents.submitHeaders,
                 service: 'metadata',
                 config,
                 extraFiles,
@@ -137,9 +140,9 @@ const
                 onStatus
             });
 
-        await writeResults(fsPort, output, resultFiles);
+        await writeResults(fsPort, output, yapResult.files);
         console.log(`Cheerfully completed "${contents.id}-metadata"`);
-        return {skipped: false};
+        return {skipped: false, choreId: yapResult.choreId, logs: yapResult.logs};
     };
 
 module.exports = {

@@ -201,9 +201,10 @@ const
             extraFiles = stale.length
                 ? await packFiles(fsPort, stale, {root: src})
                 : (src ? await packDirectory(fsPort, src) : {}),
-            resultFiles = await runYap({
+            yapResult = await runYap({
                 server: contents.server,
                 accessToken: contents.accessToken,
+                submitHeaders: contents.submitHeaders,
                 service: cheerfullyService,
                 config,
                 extraFiles,
@@ -212,7 +213,7 @@ const
                 onStatus
             });
 
-        await writeResults(fsPort, output, resultFiles);
+        await writeResults(fsPort, output, yapResult.files);
 
         const
             updates = {};
@@ -234,7 +235,12 @@ const
             );
         }
 
-        return {skipped: false, generated: stale};
+        return {
+            skipped: false,
+            generated: stale,
+            choreId: yapResult.choreId,
+            logs: yapResult.logs
+        };
     },
     runPackfullyJob = async (ctx) => {
         const
@@ -282,9 +288,10 @@ const
 
         const
             extraFiles = src ? await packDirectory(fsPort, src) : {},
-            resultFiles = await runYap({
+            yapResult = await runYap({
                 server: contents.server,
                 accessToken: contents.accessToken,
+                submitHeaders: contents.submitHeaders,
                 service: cheerfullyService,
                 config,
                 extraFiles,
@@ -293,7 +300,7 @@ const
                 onStatus
             });
 
-        await writeResults(fsPort, output, resultFiles);
+        await writeResults(fsPort, output, yapResult.files);
 
         const
             atlases = (await fsPort.list(output || '.'))
@@ -314,7 +321,7 @@ const
             )
         );
 
-        return {skipped: false};
+        return {skipped: false, choreId: yapResult.choreId, logs: yapResult.logs};
     },
     runStackfullyJob = async (ctx) => {
         const
@@ -388,9 +395,10 @@ const
 
         const
             extraFiles = src ? await packDirectory(fsPort, src) : {},
-            resultFiles = await runYap({
+            yapResult = await runYap({
                 server: contents.server,
                 accessToken: contents.accessToken,
+                submitHeaders: contents.submitHeaders,
                 service: cheerfullyService,
                 config,
                 extraFiles,
@@ -399,7 +407,7 @@ const
                 onStatus
             });
 
-        await writeResults(fsPort, output, resultFiles);
+        await writeResults(fsPort, output, yapResult.files);
 
         const
             list = staleNames.length ? staleNames : names,
@@ -419,7 +427,12 @@ const
             );
         }
 
-        return {skipped: false, generated: list};
+        return {
+            skipped: false,
+            generated: list,
+            choreId: yapResult.choreId,
+            logs: yapResult.logs
+        };
     };
 
 module.exports = {

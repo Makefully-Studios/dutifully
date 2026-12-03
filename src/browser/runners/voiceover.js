@@ -102,16 +102,17 @@ const
         config.files = mapReduction(standardizedFiles, missing);
 
         const
-            resultFiles = await runYap({
+            yapResult = await runYap({
                 server: contents.server,
                 accessToken: contents.accessToken,
+                submitHeaders: contents.submitHeaders,
                 service: cheerfullyService,
                 config,
                 zip,
                 fetchImpl,
                 onStatus
             }),
-            {written, logErrors} = await writeResults(fsPort, output, resultFiles),
+            {written, logErrors} = await writeResults(fsPort, output, yapResult.files),
             updates = {};
 
         for (const filename of missing) {
@@ -130,7 +131,12 @@ const
         nextManifest = mergeManifest(nextManifest, updates, [], cheerfullyService);
         await saveManifest(fsPort, manifestPath, nextManifest);
 
-        return {skipped: false, generated: missing};
+        return {
+            skipped: false,
+            generated: missing,
+            choreId: yapResult.choreId,
+            logs: yapResult.logs
+        };
     };
 
 module.exports = {
