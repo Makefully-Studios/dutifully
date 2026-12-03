@@ -1,8 +1,12 @@
 {
     "name": "@makefully/dutifully",
-    "version": "1.25.1",
+    "version": "1.26.0",
     "description": "Client tools for Cheerfully service.",
     "main": "./src/index.js",
+    "exports": {
+        ".": "./src/index.js",
+        "./browser": "./src/browser.js"
+    },
     "bin": {
         "cheer": "./cheer.js",
         "say": "./say.js"
@@ -70,6 +74,7 @@
     },
     "dependencies": {
         "archiver": "^7.0.1",
+        "fflate": "^0.8.3",
         "music-metadata": "^11.16.1",
         "node-id3": "^0.2.6",
         "node-web-audio-api": "^2.0.0",
@@ -80,4 +85,3 @@
         "unzip-stream": "^0.3.2"
     }
 }
-

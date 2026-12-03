@@ -5,59 +5,18 @@ const
     fs = require('fs').promises,
     getFileData = require('../helpers/getFileData'),
     {ensureDir, readdirOrEmpty} = require('../helpers/dirs'),
+    {createNodeFs} = require('../ports/nodeFs'),
+    {assessVoDiff} = require('../helpers/voDiff'),
+    {
+        loadManifest,
+        saveManifest,
+        mergeManifest,
+        createManifest
+    } = require('../helpers/manifest'),
     id3 = require('node-id3').Promise,
     isoLanguageMap = {
         'en-US': 'eng',
         'es-ES': 'spa'
-    },
-    matches = (file, types) => types.reduce((prev, current) => prev || (file.slice(-(current.length + 1)) === `.${current}`), false),
-    getMP3s = async ({encodedBy = '', output = './', fileTypes = [], transcripts}) => {
-        const
-            all = (await readdirOrEmpty(output))
-                .filter((file) => (file.indexOf('.') !== 0) && (fileTypes.length === 0 || matches(file, fileTypes)));
-
-        if (transcripts) {
-            const
-                keys = Object.keys(transcripts),
-                list = keys.map((id) => `${id}.mp3`),
-                missing = [],
-                present = [];
-
-            // need to check for presence _and_ whether lyrics match.
-            for (let i = 0; i < list.length; i++) {
-                const
-                    file = list[i];
-
-                if (all.indexOf(file) === -1) {
-                    missing.push(file)
-                } else { // not actually missing, so let's check the artist and lyrics.
-                    const
-                        fileHash = (await getFileData(`${output}${file}`, 'mp3')).getHash({
-                            hashKey: 'GenerationHash'
-                        });
-
-                    // We'll assume the original file should be kept if it doesn't include a generation hash.
-                    if (fileHash && fileHash !== transcripts[keys[i]].getHash({
-                        seed: encodedBy
-                    })) {
-                        missing.push(file);
-                    } else {
-                        present.push(file);
-                    }
-                }
-            }
-
-            return {
-                missing,
-                present,
-                unlisted: all.filter((id) => list.indexOf(id) === -1),
-                all
-            };
-        }
-
-        return {
-            all
-        };
     },
     captionText = (caption) => (Array.isArray(caption) ? caption : [caption])
         .map((cap) => cap?.caption ?? cap ?? null)
@@ -123,6 +82,10 @@ const
             super(data);
             this.album = album;
             this.encodedBy = encodedBy;
+            // 'dual' = manifest preferred, embed fallback (Node default through current major)
+            // 'manifest' = manifest only (browser)
+            this.diffMode = data.diffMode ?? data.contents?.diffMode ?? 'dual';
+            this.fsPort = data.fsPort ?? createNodeFs();
         }
 
         async prepare (data) {
@@ -133,7 +96,7 @@ const
                 {files, voice} = this.config,
                 standardizedFiles = {},
                 transcripts = {};
-            
+
             Object.keys(files).forEach((key) => {
                 const
                     transcript = new Transcript(files[key], {voice});
@@ -158,7 +121,7 @@ const
 
         async checkDifference () {
             const
-                {album, config, encodedBy = '', transcripts} = this,
+                {album, config, encodedBy = '', transcripts, diffMode, fsPort} = this,
                 {output, files = {}, language, updateAllMetaData = false} = config;
 
             if (output) {
@@ -166,20 +129,45 @@ const
             }
 
             const
-                {missing, present, unlisted} = await getMP3s({
-                    encodedBy,
-                    fileTypes: ['mp3'],
-                    output,
-                    transcripts
+                expectedHashes = Object.keys(transcripts).reduce((map, id) => {
+                    map[id] = transcripts[id].getHash({seed: encodedBy});
+                    return map;
+                }, {}),
+                outputFiles = await readdirOrEmpty(output),
+                manifest = await loadManifest(fsPort, output),
+                {missing, present, unlisted} = await assessVoDiff({
+                    mode: diffMode,
+                    outputFiles,
+                    expectedHashes,
+                    manifest,
+                    readEmbedHash: diffMode === 'dual'
+                        ? async (file) => {
+                            try {
+                                return (await getFileData(`${output}${file}`, 'mp3')).getHash({
+                                    hashKey: 'GenerationHash'
+                                });
+                            } catch (e) {
+                                return null;
+                            }
+                        }
+                        : undefined
                 });
-    
+
+            this.manifest = manifest;
+            this.expectedHashes = expectedHashes;
+
             config.files = mapReduction(files, missing);
-    
+
             for (let i = 0; i < unlisted.length; i++) {
-                await fs.rm(`${output}${unlisted[i]}`);
+                await fs.rm(`${output}${unlisted[i]}`, {force: true});
                 console.log(`Removed "${unlisted[i]}"`);
             }
-    
+
+            // Drop unlisted keys from the in-memory manifest; persist after export / on full skip
+            if (unlisted.length && manifest) {
+                this.manifest = mergeManifest(manifest, {}, unlisted, this.service);
+            }
+
             if (updateAllMetaData && present.length) {
                 await this.updatePresentMeta({
                     album,
@@ -189,8 +177,12 @@ const
                     present
                 });
             }
-    
+
             if (missing.length === 0) {
+                // Persist manifest cleanup (unlisted removals) even when skipping Yap
+                if (this.manifest) {
+                    await saveManifest(fsPort, output, this.manifest);
+                }
                 throw Error('All voice-over files already exist.');
             }
 
@@ -253,7 +245,7 @@ const
 
         async afterExport (...args) {
             const
-                {config, updateList} = this,
+                {config, updateList, fsPort, expectedHashes, service} = this,
                 {files, output} = config,
                 list = updateList ?? Object.keys(files).map((id) => `${id}.mp3`),
                 missing = [];
@@ -286,6 +278,31 @@ const
                     `Voice export missing ${missing.length === 1 ? `"${missing[0]}"` : `${missing.length} files (${missing.join(', ')})`}.${detail}`
                 );
             }
+
+            // Refresh manifest for regenerated lines (client source of truth for diffs).
+            const
+                updates = {};
+
+            for (const filename of list) {
+                const
+                    id = filename.substring(0, filename.lastIndexOf('.')),
+                    hash = expectedHashes?.[id] ?? this.config.generationHashes?.[id];
+
+                if (hash) {
+                    updates[filename] = {hash, key: 'GenerationHash'};
+                }
+            }
+
+            const
+                next = mergeManifest(
+                    this.manifest ?? createManifest(service),
+                    updates,
+                    [],
+                    service
+                );
+
+            await saveManifest(fsPort, output, next);
+            this.manifest = next;
 
             // Album / title / lyrics / GenerationHash are stamped server-side via updateMediaMeta.
             list.forEach((filename) => {

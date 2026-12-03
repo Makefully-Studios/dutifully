@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 1.26.0
+
+### Added
+
+- Manifest-first VO diffs via `cheerfully-manifest.json` (content hashes next to outputs).
+- Browser entry `@makefully/dutifully/browser` for voiceover / elevenlabs / polly (injected VFS, fetch + fflate Yap client, manifest-only dirty checks).
+- Shared helpers: `manifest`, `voDiff`, `sha256`, fetch Yap client, memory/node fs ports.
+
+### Changed
+
+- Node TTS prefers manifest matches; still OR-falls back to embedded `GenerationHash` when no manifest entry (compat through 1.x). Embed reads are deprecated for removal at the next major.
+- Cheerfully may still stamp ID3/XMP for its own use; the browser client never reads embeds.
+
 ## 1.25.1
 
 ### Added

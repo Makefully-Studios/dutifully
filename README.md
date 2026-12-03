@@ -90,6 +90,46 @@ cheerfully({
 
 Omit `only` to run every listing for that service (unchanged). Jobs without an `id` still run in that case; they cannot be selected when `only` is set. Unknown or duplicate ids fail with a clear error. Per-job difference skipping still applies to whichever listings you select. The `id` field is for client selection; Cheerfully ignores it on the server.
 
+### Manifest diffs (`cheerfully-manifest.json`)
+
+Dutifully records per-output content hashes in `cheerfully-manifest.json` inside each job’s `output` directory. Unchanged units skip Yap entirely (no chore).
+
+- **Primary signal:** manifest entry hash matches the expected generation hash.
+- **Node (1.x compat):** if there is no manifest entry, Dutifully still falls back to reading embedded `GenerationHash` (ID3) / image embeds so existing trees keep skipping work. Preferring a matching manifest over a disagreeing embed. **Embed reads are deprecated** and will be removed in the next major version.
+- **Browser:** manifest only — never reads ID3/XMP embeds.
+- Cheerfully may still stamp embeds server-side for its own use; clients should not rely on that for skip decisions going forward.
+
+### Browser (`@makefully/dutifully/browser`)
+
+Slim Yap client for **voiceover / elevenlabs / polly** only. You inject a virtual filesystem (Map, OPFS, IndexedDB wrapper, etc.); Dutifully does not pick storage for you. Requires CORS on your Cheerfully/Showfully origin for browser `fetch` + `Authorization: Bearer`.
+
+```javascript
+import {
+    createDutifully,
+    createMemoryFs
+} from '@makefully/dutifully/browser';
+
+const fs = createMemoryFs();
+// seed scripts / prior outputs on `fs`, then:
+const client = createDutifully({ fs });
+
+await client.run({
+    id: 'my-app-1',
+    service: 'voiceover', // or elevenlabs / polly
+    server: 'https://cheerfully.example',
+    accessToken: '…',
+    voiceover: [{
+        id: 'en',
+        script: 'scripts/en.json', // path in your VFS
+        output: 'vo/en/',
+        voice: '…',
+        provider: 'elevenlabs'
+    }]
+});
+```
+
+Also exported: `createMemoryFs`, `createFflateZip`, `MANIFEST_FILENAME`, `runVoiceover`. The browser graph does not load `sharp`, `node-id3`, `archiver`, or Node `fs`.
+
 ### Say (spoken notifications)
 
 `say` generates short spoken phrases through Cheerfully's ElevenLabs service, caches the audio under `.cache/tts/`, and plays it locally via `node-web-audio-api`. Use it from npm scripts instead of wiring ElevenLabs into the consuming project:

@@ -12,7 +12,7 @@
  */
 
 const
-    crypto = require('crypto'),
+    {sha256HexSync} = require('../helpers/sha256'),
     sortKeys = (obj) => Object.fromEntries(Object.entries(obj).sort(([a], [b]) => a.localeCompare(b))),
     resolveVoice = (voice, speaker) => {
         if (typeof voice === 'string') {
@@ -66,7 +66,7 @@ const
         }
 
         getHash ({seed = ''} = {}) {
-            return crypto.createHash('sha256').update(seed + JSON.stringify(this.data)).digest('hex');
+            return sha256HexSync(seed + JSON.stringify(this.data));
         }
 
         toJSON () {
