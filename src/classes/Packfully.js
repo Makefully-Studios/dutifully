@@ -13,7 +13,8 @@ const
         loadManifest,
         saveManifest,
         mergeManifest,
-        createManifest
+        createManifest,
+        resolveManifestPath
     } = require('../helpers/manifest'),
     {createNodeFs} = require('../ports/nodeFs'),
     {ensureDir, readdirOrEmpty} = require('../helpers/dirs'),
@@ -69,7 +70,7 @@ const
 
         async checkDifference () {
             const
-                {config, diffMode, fsPort} = this,
+                {config, diffMode, fsPort, contents, service} = this,
                 {src, output, options = {}, format, exports: exportList, files: fileOptions = {}} = config;
 
             if (!src || !output) {
@@ -99,7 +100,8 @@ const
                     .filter((name) => name.startsWith(`${prefix}-`) && name.endsWith('.png'))
                     .sort(),
                 expected = existing.length ? existing : [`${prefix}-0.png`],
-                manifest = await loadManifest(fsPort, output),
+                manifestPath = resolveManifestPath({service, config, contents}),
+                manifest = await loadManifest(fsPort, manifestPath),
                 {current, missing, present} = await assessImageOutputs({
                     mode: diffMode,
                     outputDir: output,
@@ -112,6 +114,7 @@ const
             this.inputHash = inputHash;
             this.prefix = prefix;
             this.manifest = manifest;
+            this.manifestPath = manifestPath;
 
             // Skip only when we already have atlas PNGs and every one matches.
             if (existing.length && current && missing.length === 0 && present.length === existing.length) {
@@ -131,7 +134,7 @@ const
 
         async afterExport (...args) {
             const
-                {config, inputHash, prefix = 'packed', fsPort, service} = this,
+                {config, inputHash, prefix = 'packed', fsPort, service, contents, manifestPath} = this,
                 {output} = config;
 
             if (!output || !inputHash) {
@@ -156,6 +159,7 @@ const
                 remove = Object.keys(prior).filter(
                     (name) => name.startsWith(`${prefix}-`) && name.endsWith('.png') && !atlases.includes(name)
                 ),
+                pathForManifest = manifestPath ?? resolveManifestPath({service, config, contents}),
                 next = mergeManifest(
                     this.manifest ?? createManifest(service),
                     manifestUpdatesFor(atlases, inputHash, HASH_KEY),
@@ -163,8 +167,9 @@ const
                     service
                 );
 
-            await saveManifest(fsPort, output, next);
+            await saveManifest(fsPort, pathForManifest, next);
             this.manifest = next;
+            this.manifestPath = pathForManifest;
 
             super.afterExport(...args);
         }

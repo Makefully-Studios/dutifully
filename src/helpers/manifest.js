@@ -1,9 +1,11 @@
 /**
- * JSON content-hash manifests for local dirty checks (cheerfully-manifest.json).
+ * JSON content-hash manifests for local dirty checks.
+ * Default location: `.cheerfully/manifests/<service>-<jobId|output-slug>.json`
  */
 
 const
-    MANIFEST_FILENAME = 'cheerfully-manifest.json',
+    DEFAULT_MANIFEST_DIR = '.cheerfully/manifests',
+    MANIFEST_FILENAME = 'cheerfully-manifest.json', // legacy name; kept for docs/compat references
     MANIFEST_VERSION = 1,
     pathJoin = (dir, name) => {
         if (!dir) {
@@ -14,6 +16,55 @@ const
             base = String(dir).replace(/\\/g, '/');
 
         return base.endsWith('/') ? `${base}${name}` : `${base}/${name}`;
+    },
+    parentDir = (filePath) => {
+        const
+            normalized = String(filePath || '').replace(/\\/g, '/'),
+            idx = normalized.lastIndexOf('/');
+
+        return idx <= 0 ? '' : normalized.slice(0, idx);
+    },
+    slugify = (value) => String(value || '')
+        .replace(/\\/g, '/')
+        .replace(/^\.\//, '')
+        .replace(/\/+$/, '')
+        .replace(/[^a-zA-Z0-9._-]+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .toLowerCase() || 'default',
+    /**
+     * Resolve the manifest file path for a job.
+     *
+     * Precedence:
+     * 1. job `manifest` or `manifestPath` (explicit file path)
+     * 2. job `manifestDir` or contents `manifestDir` + auto filename
+     * 3. default `.cheerfully/manifests/<service>-<id|output-slug>.json`
+     *
+     * @param {object} opts
+     * @param {string} opts.service
+     * @param {object} [opts.config] job listing
+     * @param {object} [opts.contents] merged cheer/env/CLI
+     */
+    resolveManifestPath = ({service, config = {}, contents = {}} = {}) => {
+        const
+            explicit = config.manifestPath ?? config.manifest;
+
+        if (typeof explicit === 'string' && explicit.trim()) {
+            return explicit.trim().replace(/\\/g, '/');
+        }
+
+        const
+            dir = (typeof config.manifestDir === 'string' && config.manifestDir.trim())
+                ? config.manifestDir.trim()
+                : (typeof contents.manifestDir === 'string' && contents.manifestDir.trim())
+                    ? contents.manifestDir.trim()
+                    : DEFAULT_MANIFEST_DIR,
+            stem = config.id != null && String(config.id).trim()
+                ? String(config.id).trim()
+                : (config.output || 'output'),
+            file = `${slugify(service)}-${slugify(stem)}.json`;
+
+        return pathJoin(dir.replace(/\\/g, '/'), file);
     },
     createManifest = (service = '') => ({
         version: MANIFEST_VERSION,
@@ -99,13 +150,13 @@ const
                 entries: {...(manifest?.entries ?? {})}
             };
 
-        for (const path of remove) {
-            delete next.entries[path];
+        for (const entryPath of remove) {
+            delete next.entries[entryPath];
         }
 
-        for (const [path, entry] of Object.entries(updates)) {
+        for (const [entryPath, entry] of Object.entries(updates)) {
             if (entry && entry.hash) {
-                next.entries[path] = {
+                next.entries[entryPath] = {
                     hash: entry.hash,
                     key: entry.key ?? 'GenerationHash'
                 };
@@ -116,12 +167,12 @@ const
     },
     /**
      * @param {{readText: (path: string) => Promise<string>}} fsPort
-     * @param {string} outputDir
+     * @param {string} filePath absolute or relative manifest file path
      */
-    loadManifest = async (fsPort, outputDir) => {
+    loadManifest = async (fsPort, filePath) => {
         try {
             const
-                text = await fsPort.readText(pathJoin(outputDir, MANIFEST_FILENAME));
+                text = await fsPort.readText(filePath);
 
             return parseManifest(text);
         } catch (e) {
@@ -130,23 +181,26 @@ const
     },
     /**
      * @param {{writeText: (path: string, text: string) => Promise<void>, mkdir?: (path: string) => Promise<void>}} fsPort
-     * @param {string} outputDir
+     * @param {string} filePath
      * @param {object} manifest
      */
-    saveManifest = async (fsPort, outputDir, manifest) => {
-        if (fsPort.mkdir) {
-            await fsPort.mkdir(outputDir);
+    saveManifest = async (fsPort, filePath, manifest) => {
+        const
+            dir = parentDir(filePath);
+
+        if (dir && fsPort.mkdir) {
+            await fsPort.mkdir(dir);
         }
 
-        await fsPort.writeText(
-            pathJoin(outputDir, MANIFEST_FILENAME),
-            serializeManifest(manifest)
-        );
+        await fsPort.writeText(filePath, serializeManifest(manifest));
     };
 
 module.exports = {
+    DEFAULT_MANIFEST_DIR,
     MANIFEST_FILENAME,
     MANIFEST_VERSION,
+    slugify,
+    resolveManifestPath,
     createManifest,
     parseManifest,
     serializeManifest,

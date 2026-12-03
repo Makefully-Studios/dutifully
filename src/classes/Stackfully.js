@@ -13,7 +13,8 @@ const
         loadManifest,
         saveManifest,
         mergeManifest,
-        createManifest
+        createManifest,
+        resolveManifestPath
     } = require('../helpers/manifest'),
     {createNodeFs} = require('../ports/nodeFs'),
     {ensureDir} = require('../helpers/dirs'),
@@ -40,7 +41,7 @@ const
 
         async checkDifference () {
             const
-                {config, diffMode, fsPort} = this,
+                {config, diffMode, fsPort, contents, service} = this,
                 {src, output, options = {}, outputs = {}, files: fileOptions = {}} = config;
 
             if (!src || !output) {
@@ -56,9 +57,11 @@ const
                 staleOutputs = {},
                 hashes = {},
                 names = Object.keys(outputs),
-                manifest = await loadManifest(fsPort, output);
+                manifestPath = resolveManifestPath({service, config, contents}),
+                manifest = await loadManifest(fsPort, manifestPath);
 
             this.manifest = manifest;
+            this.manifestPath = manifestPath;
 
             for (const name of sourceFiles) {
                 sourceHashes[name] = await fileContentHash(path.join(src, name));
@@ -135,7 +138,7 @@ const
 
         async afterExport (...args) {
             const
-                {config, updateList, inputHashes, fsPort, service} = this,
+                {config, updateList, inputHashes, fsPort, service, contents, manifestPath} = this,
                 {output, outputs = {}} = config,
                 list = updateList ?? Object.keys(outputs),
                 updates = {};
@@ -158,6 +161,7 @@ const
 
             if (Object.keys(updates).length) {
                 const
+                    pathForManifest = manifestPath ?? resolveManifestPath({service, config, contents}),
                     next = mergeManifest(
                         this.manifest ?? createManifest(service),
                         updates,
@@ -165,8 +169,9 @@ const
                         service
                     );
 
-                await saveManifest(fsPort, output, next);
+                await saveManifest(fsPort, pathForManifest, next);
                 this.manifest = next;
+                this.manifestPath = pathForManifest;
             }
 
             super.afterExport(...args);

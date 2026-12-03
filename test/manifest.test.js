@@ -12,10 +12,44 @@ const
         mergeManifest,
         loadManifest,
         saveManifest,
-        MANIFEST_FILENAME
+        resolveManifestPath,
+        DEFAULT_MANIFEST_DIR
     } = require('../src/helpers/manifest.js'),
     {assessVoDiff} = require('../src/helpers/voDiff.js'),
     {createMemoryFs} = require('../src/ports/memoryFs.js');
+
+// resolveManifestPath
+assert.strictEqual(
+    resolveManifestPath({service: 'elevenlabs', config: {id: 'en', output: './vo/en/'}}),
+    `${DEFAULT_MANIFEST_DIR}/elevenlabs-en.json`
+);
+assert.strictEqual(
+    resolveManifestPath({service: 'packfully', config: {output: './example/atlases/'}}),
+    `${DEFAULT_MANIFEST_DIR}/packfully-example-atlases.json`
+);
+assert.strictEqual(
+    resolveManifestPath({
+        service: 'sharp',
+        config: {manifest: '.cache/sharp.json', output: './out/'}
+    }),
+    '.cache/sharp.json'
+);
+assert.strictEqual(
+    resolveManifestPath({
+        service: 'polly',
+        config: {output: './vo/', manifestDir: 'tmp/manifests'},
+        contents: {}
+    }),
+    'tmp/manifests/polly-vo.json'
+);
+assert.strictEqual(
+    resolveManifestPath({
+        service: 'polly',
+        config: {output: './vo/'},
+        contents: {manifestDir: 'custom/dir'}
+    }),
+    'custom/dir/polly-vo.json'
+);
 
 // --- manifest helpers ---
 {
@@ -80,13 +114,16 @@ assert.strictEqual(isUnitDirty('dual', 'h1', {hash: 'h1'}, 'other'), false); // 
             'line1.mp3': {hash: 'deadbeef', key: 'GenerationHash'}
         });
 
-    await saveManifest(fsPort, 'out/', manifest);
+    await saveManifest(fsPort, '.cheerfully/manifests/elevenlabs-out.json', manifest);
 
     const
-        loaded = await loadManifest(fsPort, 'out/');
+        loaded = await loadManifest(fsPort, '.cheerfully/manifests/elevenlabs-out.json');
 
     assert.ok(entryMatches(loaded, 'line1.mp3', 'deadbeef'));
-    assert.ok((await fsPort.list('out/')).includes(MANIFEST_FILENAME) || true);
+    assert.deepStrictEqual(
+        (await fsPort.list('.cheerfully/manifests')).sort(),
+        ['elevenlabs-out.json']
+    );
 
     // --- assessVoDiff ---
 

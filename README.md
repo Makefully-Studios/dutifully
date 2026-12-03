@@ -90,9 +90,33 @@ cheerfully({
 
 Omit `only` to run every listing for that service (unchanged). Jobs without an `id` still run in that case; they cannot be selected when `only` is set. Unknown or duplicate ids fail with a clear error. Per-job difference skipping still applies to whichever listings you select. The `id` field is for client selection; Cheerfully ignores it on the server.
 
-### Manifest diffs (`cheerfully-manifest.json`)
+### Manifest diffs (`.cheerfully/manifests/`)
 
-Dutifully records per-output content hashes in `cheerfully-manifest.json` inside each job’s `output` directory. Unchanged units skip Yap entirely (no chore). Used for **voiceover** (ElevenLabs/Polly) and **image** services (Sharp, Packfully, Stackfully).
+Dutifully records per-output content hashes in JSON manifests **outside** publishable `output/` trees by default, so CDN/game copies of atlases or VO do not pick up internal skip metadata. Unchanged units skip Yap entirely (no chore). Used for **voiceover** (ElevenLabs/Polly) and **image** services (Sharp, Packfully, Stackfully).
+
+**Default path:** `.cheerfully/manifests/<service>-<jobId|output-slug>.json`  
+Example: job `{ "id": "heroes", "output": "./atlases/" }` under packfully → `.cheerfully/manifests/packfully-heroes.json`.
+
+**Overrides** (job wins over top-level):
+
+| Field | Where | Meaning |
+|-------|--------|---------|
+| `manifest` / `manifestPath` | job | Explicit file path for that listing |
+| `manifestDir` | job or `cheerfully.json` root | Directory for auto-named files (default `.cheerfully/manifests`) |
+
+```javascript
+{
+    "manifestDir": ".cheerfully/manifests",
+    "packfully": [{
+        "id": "ui",
+        "src": "./sprites/ui/",
+        "output": "./public/atlases/",
+        "manifest": ".cache/packfully-ui.json"
+    }]
+}
+```
+
+Add `.cheerfully/` to `.gitignore` when manifests are local cache only; commit them when CI should skip work without regenerating.
 
 - **Primary signal:** manifest entry hash matches the expected generation / input hash.
 - **Node (1.x compat):** if there is no manifest entry, Dutifully still falls back to reading embedded `GenerationHash` (ID3) or `CheerfullySharpHash` / `CheerfullyPackfullyHash` / `CheerfullyStackfullyHash` so existing trees keep skipping work. A matching manifest wins over a disagreeing embed. **Embed reads are deprecated** and will be removed in the next major version.

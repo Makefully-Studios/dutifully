@@ -61,16 +61,24 @@ const
 // --- smoke: createDutifully + skip when manifest clean ---
 (async () => {
     const
-        {createDutifully, createMemoryFs, MANIFEST_FILENAME} = require('../src/browser.js'),
+        {createDutifully, createMemoryFs} = require('../src/browser.js'),
+        {resolveManifestPath} = require('../src/helpers/manifest.js'),
         {sha256HexSync} = require('../src/helpers/sha256.js'),
         Transcript = require('../src/classes/Transcript.js'),
         seed = 'ElevenLabs',
         transcript = new Transcript('Hello', {voice: 'voice1'}),
         hash = transcript.getHash({seed}),
+        job = {
+            id: 'en',
+            script: 'script.json',
+            output: 'out/',
+            voice: 'voice1'
+        },
+        manifestFile = resolveManifestPath({service: 'elevenlabs', config: job}),
         fsPort = createMemoryFs({
             'script.json': JSON.stringify({line1: 'Hello'}),
             'out/line1.mp3': new Uint8Array([1, 2, 3]),
-            [`out/${MANIFEST_FILENAME}`]: JSON.stringify({
+            [manifestFile]: JSON.stringify({
                 version: 1,
                 service: 'elevenlabs',
                 entries: {
@@ -84,11 +92,7 @@ const
             service: 'elevenlabs',
             server: 'http://localhost:9',
             accessToken: 'x',
-            elevenlabs: [{
-                script: 'script.json',
-                output: 'out/',
-                voice: 'voice1'
-            }]
+            elevenlabs: [job]
         });
 
     assert.strictEqual(results[0].skipped, true);
@@ -147,9 +151,14 @@ const
     assert.deepStrictEqual(dirtyResults[0].generated, ['line1.mp3']);
 
     const
-        savedManifest = JSON.parse(await dirtyFs.readText(`out/${MANIFEST_FILENAME}`));
+        dirtyManifestPath = resolveManifestPath({
+            service: 'elevenlabs',
+            config: {script: 'script.json', output: 'out/', voice: 'voice1'}
+        }),
+        savedManifest = JSON.parse(await dirtyFs.readText(dirtyManifestPath));
 
     assert.strictEqual(savedManifest.entries['line1.mp3'].hash, hash);
+    assert.ok(dirtyManifestPath.startsWith('.cheerfully/manifests/'));
 
     // createDutifully without fs throws
     assert.throws(() => createDutifully({}), /fs/);

@@ -13,6 +13,7 @@ const
         saveManifest,
         mergeManifest,
         createManifest,
+        resolveManifestPath,
         MANIFEST_FILENAME
     } = require('../helpers/manifest'),
     {runYap} = require('../yap/fetchYap'),
@@ -88,7 +89,12 @@ const
         const
             output = config.output || './output/',
             outputFiles = await fsPort.list(output),
-            manifest = await loadManifest(fsPort, output),
+            manifestPath = resolveManifestPath({
+                service: cheerfullyService,
+                config,
+                contents
+            }),
+            manifest = await loadManifest(fsPort, manifestPath),
             {missing, unlisted} = await assessVoDiff({
                 mode: 'manifest',
                 outputFiles,
@@ -110,7 +116,7 @@ const
             );
 
         if (missing.length === 0) {
-            await saveManifest(fsPort, output, nextManifest);
+            await saveManifest(fsPort, manifestPath, nextManifest);
             console.warn('All voice-over files already exist.');
             return {skipped: true};
         }
@@ -160,7 +166,7 @@ const
         }
 
         nextManifest = mergeManifest(nextManifest, updates, [], cheerfullyService);
-        await saveManifest(fsPort, output, nextManifest);
+        await saveManifest(fsPort, manifestPath, nextManifest);
 
         return {skipped: false, generated: missing};
     };

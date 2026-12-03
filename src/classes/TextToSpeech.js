@@ -11,7 +11,8 @@ const
         loadManifest,
         saveManifest,
         mergeManifest,
-        createManifest
+        createManifest,
+        resolveManifestPath
     } = require('../helpers/manifest'),
     id3 = require('node-id3').Promise,
     isoLanguageMap = {
@@ -121,7 +122,7 @@ const
 
         async checkDifference () {
             const
-                {album, config, encodedBy = '', transcripts, diffMode, fsPort} = this,
+                {album, config, encodedBy = '', transcripts, diffMode, fsPort, contents, service} = this,
                 {output, files = {}, language, updateAllMetaData = false} = config;
 
             if (output) {
@@ -134,7 +135,8 @@ const
                     return map;
                 }, {}),
                 outputFiles = await readdirOrEmpty(output),
-                manifest = await loadManifest(fsPort, output),
+                manifestPath = resolveManifestPath({service, config, contents}),
+                manifest = await loadManifest(fsPort, manifestPath),
                 {missing, present, unlisted} = await assessVoDiff({
                     mode: diffMode,
                     outputFiles,
@@ -154,6 +156,7 @@ const
                 });
 
             this.manifest = manifest;
+            this.manifestPath = manifestPath;
             this.expectedHashes = expectedHashes;
 
             config.files = mapReduction(files, missing);
@@ -181,7 +184,7 @@ const
             if (missing.length === 0) {
                 // Persist manifest cleanup (unlisted removals) even when skipping Yap
                 if (this.manifest) {
-                    await saveManifest(fsPort, output, this.manifest);
+                    await saveManifest(fsPort, manifestPath, this.manifest);
                 }
                 throw Error('All voice-over files already exist.');
             }
@@ -245,7 +248,7 @@ const
 
         async afterExport (...args) {
             const
-                {config, updateList, fsPort, expectedHashes, service} = this,
+                {config, updateList, fsPort, expectedHashes, service, contents, manifestPath} = this,
                 {files, output} = config,
                 list = updateList ?? Object.keys(files).map((id) => `${id}.mp3`),
                 missing = [];
@@ -294,6 +297,7 @@ const
             }
 
             const
+                pathForManifest = manifestPath ?? resolveManifestPath({service, config, contents}),
                 next = mergeManifest(
                     this.manifest ?? createManifest(service),
                     updates,
@@ -301,8 +305,9 @@ const
                     service
                 );
 
-            await saveManifest(fsPort, output, next);
+            await saveManifest(fsPort, pathForManifest, next);
             this.manifest = next;
+            this.manifestPath = pathForManifest;
 
             // Album / title / lyrics / GenerationHash are stamped server-side via updateMediaMeta.
             list.forEach((filename) => {

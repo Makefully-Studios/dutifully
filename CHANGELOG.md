@@ -2,13 +2,18 @@
 
 ## Unreleased
 
+## 1.27.0
+
+### Added
+
 - Manifest-first diffs for Sharp, Packfully, and Stackfully (same dual embed fallback as VO on Node 1.x).
+- Configurable manifest location (`manifest` / `manifestPath` / `manifestDir`); default `.cheerfully/manifests/<service>-<jobId|output-slug>.json` so skip metadata stays out of publishable `output/` trees.
 
 ## 1.26.0
 
 ### Added
 
-- Manifest-first VO diffs via `cheerfully-manifest.json` (content hashes next to outputs).
+- Manifest-first VO diffs via content-hash manifests and browser Yap entry.
 - Browser entry `@makefully/dutifully/browser` for voiceover / elevenlabs / polly (injected VFS, fetch + fflate Yap client, manifest-only dirty checks).
 - Shared helpers: `manifest`, `voDiff`, `sha256`, fetch Yap client, memory/node fs ports.
 
