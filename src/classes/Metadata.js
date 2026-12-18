@@ -1,5 +1,6 @@
+import Cheer from './Cheer.js';
+
 const
-    Cheer = require('./Cheer'),
     Metadata = class Metadata extends Cheer {
         constructor (data) {
             const
@@ -31,4 +32,4 @@ const
         }
     };
 
-module.exports = Metadata;
+export default Metadata;

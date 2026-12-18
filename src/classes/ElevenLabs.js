@@ -1,7 +1,6 @@
-const
-    TextToSpeech = require('./TextToSpeech');
+import TextToSpeech from './TextToSpeech.js';
 
-module.exports = class ElevenLabs extends TextToSpeech {
+export default class ElevenLabs extends TextToSpeech {
     constructor (data) {
         const
             {id} = data.contents;

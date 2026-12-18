@@ -1,22 +1,11 @@
+import assert from 'node:assert';
+import {createManifest, parseManifest, serializeManifest, entryMatches, isUnitDirty, mergeManifest, loadManifest, saveManifest, resolveManifestPath, DEFAULT_MANIFEST_DIR} from '../src/helpers/manifest.js';
+import {assessVoDiff} from '../src/helpers/voDiff.js';
+import {createMemoryFs} from '../src/ports/memoryFs.js';
+
 /**
  * Manifest + VO diff policy — run with: npm test
  */
-const
-    assert = require('assert'),
-    {
-        createManifest,
-        parseManifest,
-        serializeManifest,
-        entryMatches,
-        isUnitDirty,
-        mergeManifest,
-        loadManifest,
-        saveManifest,
-        resolveManifestPath,
-        DEFAULT_MANIFEST_DIR
-    } = require('../src/helpers/manifest.js'),
-    {assessVoDiff} = require('../src/helpers/voDiff.js'),
-    {createMemoryFs} = require('../src/ports/memoryFs.js');
 
 // resolveManifestPath
 assert.strictEqual(

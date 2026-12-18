@@ -1,27 +1,28 @@
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import cheer from '../src/index.js';
+import * as browser from '../src/browser.js';
+import {describe, it} from 'node:test';
+import {spawnSync} from 'node:child_process';
+import {mkTemp} from './helpers/fs.js';
+
 /**
  * Durable public 1.x load + CLI startup checks.
  */
 const
-    {describe, it} = require('node:test'),
-    assert = require('node:assert/strict'),
-    {spawnSync} = require('child_process'),
-    fs = require('fs').promises,
-    path = require('path'),
-    {mkTemp} = require('./helpers/fs.js'),
-    root = path.join(__dirname, '..');
+    root = path.join(import.meta.dirname, '..');
 
 describe('public API', () => {
     it('loads the Node entry as a function with say()', () => {
-        const
-            cheer = require('../src/index.js');
+        
 
         assert.equal(typeof cheer, 'function');
         assert.equal(typeof cheer.say, 'function');
     });
 
     it('loads the browser entry factory and helpers', () => {
-        const
-            browser = require('../src/browser.js');
+        
 
         assert.equal(typeof browser.createDutifully, 'function');
         assert.equal(typeof browser.createMemoryFs, 'function');
@@ -52,6 +53,18 @@ describe('public API', () => {
         assert.notEqual(result.status, 0);
         assert.match(`${result.stderr}${result.stdout}`, /voice|server|accessToken|ElevenLabs/i);
         await fs.rm(tmp, {recursive: true, force: true});
+    });
+
+    it('ships an ESM 2.0 package without embed-only dependencies', async () => {
+        const
+            pkg = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
+
+        assert.equal(pkg.type, 'module');
+        assert.equal(pkg.version, '2.0.0');
+        assert.equal(pkg.exports['./browser'], './src/browser.js');
+        assert.equal(pkg.dependencies.sharp, undefined);
+        assert.equal(pkg.dependencies['node-id3'], undefined);
+        assert.equal(pkg.dependencies['png-chunk-text'], undefined);
     });
 
     it('starts cheer CLI far enough to finish with no jobs configured', async () => {

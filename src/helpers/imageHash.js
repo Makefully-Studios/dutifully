@@ -1,29 +1,18 @@
 /**
- * Shared image content hashing + output skip/stamp for Sharp / Packfully / Stackfully.
+ * Shared image content hashing + output prediction for Sharp / Packfully / Stackfully.
  */
+import fs from 'node:fs/promises';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import {readdirOrEmpty} from './dirs.js';
+
 const
-    crypto = require('crypto'),
-    fs = require('fs').promises,
-    path = require('path'),
-    getImageFile = require('./getImageFile'),
-    {extOf, supportsHashExt} = getImageFile,
-    {ensureDir, readdirOrEmpty} = require('./dirs'),
     HASH_KEYS = {
         sharp: 'CheerfullySharpHash',
         packfully: 'CheerfullyPackfullyHash',
         stackfully: 'CheerfullyStackfullyHash'
     },
-    notedUnsupported = new Set(),
-    noteUnsupported = (filePath) => {
-        const
-            ext = extOf(filePath) || path.extname(filePath),
-            key = `.${String(ext).replace(/^\./, '')}`;
-
-        if (!notedUnsupported.has(key)) {
-            notedUnsupported.add(key);
-            console.warn(`Hash skip unsupported for "${key}" (always reprocessed).`);
-        }
-    },
+    extOf = (filePath) => path.extname(filePath).replace(/^\./, '').toLowerCase(),
     canonical = (value) => {
         if (value == null || typeof value !== 'object') {
             return value;
@@ -48,101 +37,6 @@ const
             buf = await fs.readFile(absPath);
 
         return crypto.createHash('sha256').update(buf).digest('hex');
-    },
-    exists = async (absPath) => {
-        try {
-            await fs.access(absPath);
-            return true;
-        } catch (e) {
-            return false;
-        }
-    },
-    /**
-     * @param {object} opts
-     * @param {string} opts.outputDir
-     * @param {string[]} opts.expectedOutputs relative names under outputDir
-     * @param {string} opts.inputHash
-     * @param {string} opts.hashKey
-     */
-    checkImageOutputs = async ({outputDir, expectedOutputs = [], inputHash, hashKey}) => {
-        const
-            missing = [],
-            present = [],
-            unsupported = [];
-
-        if (outputDir) {
-            await ensureDir(outputDir);
-        }
-
-        for (const name of expectedOutputs) {
-            const
-                fullPath = path.join(outputDir, name),
-                ext = extOf(name);
-
-            if (!supportsHashExt(ext)) {
-                noteUnsupported(name);
-                unsupported.push(name);
-                missing.push(name);
-                continue;
-            }
-
-            if (!(await exists(fullPath))) {
-                missing.push(name);
-                continue;
-            }
-
-            try {
-                const
-                    file = await getImageFile(fullPath),
-                    stored = file.getHash({hashKey});
-
-                if (stored && stored === inputHash) {
-                    present.push(name);
-                } else {
-                    missing.push(name);
-                }
-            } catch (e) {
-                missing.push(name);
-            }
-        }
-
-        return {missing, present, unsupported};
-    },
-    /**
-     * Stamp hashKey onto supporting output images.
-     * @param {object} opts
-     * @param {string} opts.outputDir
-     * @param {string[]} opts.files relative names
-     * @param {string} opts.inputHash
-     * @param {string} opts.hashKey
-     */
-    writeImageHashes = async ({outputDir, files = [], inputHash, hashKey}) => {
-        for (const name of files) {
-            const
-                fullPath = path.join(outputDir, name),
-                ext = extOf(name);
-
-            if (!supportsHashExt(ext)) {
-                noteUnsupported(name);
-                continue;
-            }
-            if (!(await exists(fullPath))) {
-                continue;
-            }
-            try {
-                const
-                    file = await getImageFile(fullPath);
-
-                if (!file.supportsHash) {
-                    noteUnsupported(name);
-                    continue;
-                }
-                file.addHash(inputHash, {hashKey});
-                await file.save();
-            } catch (e) {
-                console.warn(`Unable to write hash to "${name}": ${e.message}`);
-            }
-        }
     },
     listImageFiles = async (dir, types = ['png', 'jpg', 'jpeg', 'webp', 'avif', 'tiff', 'tif', 'gif']) => {
         const
@@ -215,14 +109,12 @@ const
         return [...new Set(names)];
     };
 
-module.exports = {
+export {
     HASH_KEYS,
     hashPayload,
     fileContentHash,
-    checkImageOutputs,
-    writeImageHashes,
     listImageFiles,
     predictSharpOutputs,
     canonical,
-    noteUnsupported
+    extOf
 };

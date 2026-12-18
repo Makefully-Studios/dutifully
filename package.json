@@ -1,15 +1,12 @@
 {
     "name": "@makefully/dutifully",
-    "version": "1.29.1",
+    "version": "2.0.0",
     "description": "Client tools for Cheerfully service.",
+    "type": "module",
     "main": "./src/index.js",
     "exports": {
         ".": "./src/index.js",
-        "./browser": {
-            "import": "./dist/browser.mjs",
-            "require": "./src/browser.js",
-            "default": "./dist/browser.mjs"
-        }
+        "./browser": "./src/browser.js"
     },
     "bin": {
         "cheer": "./cheer.js",
@@ -19,15 +16,12 @@
         "cheer.js",
         "say.js",
         "src",
-        "dist",
         "CHANGELOG.md",
         "LICENSE",
         "README.md"
     ],
     "scripts": {
-        "build": "node ./scripts/build-browser.mjs",
-        "prepublishOnly": "npm run build",
-        "test": "npm run build && node --test test/**/*.test.js",
+        "test": "node --test test/**/*.test.js",
         "test-live": "node --test test-live/**/*.test.js",
         "test-allosaurus": "node ./cheer.js -service allosaurus",
         "test-classfully": "node ./cheer.js -service classfully",
@@ -84,15 +78,7 @@
         "archiver": "^7.0.1",
         "fflate": "^0.8.3",
         "music-metadata": "^11.16.1",
-        "node-id3": "^0.2.6",
         "node-web-audio-api": "^2.0.0",
-        "png-chunk-text": "^1.0.0",
-        "png-chunks-encode": "^1.0.0",
-        "png-chunks-extract": "^1.0.0",
-        "sharp": "^0.35.3",
         "unzip-stream": "^0.3.2"
-    },
-    "devDependencies": {
-        "esbuild": "^0.25.12"
     }
 }

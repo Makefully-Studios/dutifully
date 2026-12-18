@@ -1,12 +1,13 @@
+import archiver from 'archiver';
+import fs from 'node:fs';
+import getJSON from '../helpers/getJSON.js';
+import http from 'node:http';
+import https from 'node:https';
+import unzipper from 'unzip-stream';
+import {PassThrough} from 'node:stream';
+import {applyServiceAuth} from '../helpers/applyServiceAuth.js';
+
 const
-    archiver = require('archiver'),
-    fs = require('fs'),
-    getJSON = require('../helpers/getJSON'),
-    http = require('http'),
-    https = require('https'),
-    {PassThrough} = require('stream'),
-    unzipper = require('unzip-stream'),
-    {applyServiceAuth} = require('../helpers/applyServiceAuth'),
     cleanPath = (path) => path[path.length - 1] === '/' ? path.substring(0, path.length - 1) : path,
     isZipMagic = (buf) => buf && buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b &&
         ((buf[2] === 0x03 && buf[3] === 0x04) || (buf[2] === 0x05 && buf[3] === 0x06) || (buf[2] === 0x07 && buf[3] === 0x08)),
@@ -21,7 +22,7 @@ const
         : {}),
     postStream = (url, stream, headers = {}) => new Promise ((resolve, reject) => {
         const
-            protocol = url.startsWith('https') ? https : http;
+            protocol = url.startsWith('https') ? https : http,
             req = protocol.request(url, {
                 method: 'post',
                 headers: {
@@ -384,4 +385,4 @@ const
         }
     };
 
-module.exports = Cheer;
+export default Cheer;

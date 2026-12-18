@@ -1,10 +1,27 @@
 /**
- * SHA-256 hex digest — Node crypto when available, pure JS fallback for browsers.
+ * SHA-256 hex digest — browser-safe pure JS implementation.
+ * Digests match Node crypto for the same UTF-8 text or raw bytes.
  */
 
 /* eslint-disable no-bitwise, no-plusplus */
 
-const pureSha256 = (message) => {
+const asBytes = (input) => {
+    if (typeof input === 'string') {
+        return new TextEncoder().encode(input);
+    }
+    if (input instanceof Uint8Array) {
+        return input;
+    }
+    if (input instanceof ArrayBuffer) {
+        return new Uint8Array(input);
+    }
+    if (ArrayBuffer.isView(input)) {
+        return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+    }
+    return new TextEncoder().encode(String(input));
+};
+
+const pureSha256Bytes = (input) => {
     const
         K = new Uint32Array([
             0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -17,7 +34,7 @@ const pureSha256 = (message) => {
             0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
         ]),
         rotr = (n, x) => (x >>> n) | (x << (32 - n)),
-        bytes = new TextEncoder().encode(String(message)),
+        bytes = asBytes(input),
         bitLen = bytes.length * 8,
         withPad = new Uint8Array(((bytes.length + 9 + 63) & ~63)),
         view = new DataView(withPad.buffer);
@@ -96,18 +113,9 @@ const pureSha256 = (message) => {
         .join('');
 };
 
-const sha256HexSync = (text) => {
-    try {
-        const
-            nodeCrypto = require('crypto');
+const pureSha256 = (message) => pureSha256Bytes(String(message));
 
-        if (typeof nodeCrypto.createHash === 'function') {
-            return nodeCrypto.createHash('sha256').update(String(text)).digest('hex');
-        }
-    } catch (e) { /* browser / no crypto */ }
-
-    return pureSha256(text);
-};
+const sha256HexSync = (text) => pureSha256(text);
 
 /**
  * @param {string} text
@@ -116,7 +124,6 @@ const sha256HexSync = (text) => {
 const sha256Hex = async (text) => {
     if (typeof globalThis.crypto?.subtle?.digest === 'function') {
         try {
-            // Prefer Node crypto in Node so results stay sync-identical with Transcript
             if (typeof process !== 'undefined' && process.versions?.node) {
                 return sha256HexSync(text);
             }
@@ -134,8 +141,9 @@ const sha256Hex = async (text) => {
     return sha256HexSync(text);
 };
 
-module.exports = {
+export {
     sha256HexSync,
     sha256Hex,
-    pureSha256
+    pureSha256,
+    pureSha256Bytes
 };

@@ -1,13 +1,14 @@
+import fsp from 'node:fs/promises';
+import fs from 'node:fs';
+import path from 'node:path';
+import ElevenLabs from './classes/ElevenLabs.js';
+import getJSON from './helpers/getJSON.js';
+import {createHash} from 'node:crypto';
+import {AudioContext} from 'node-web-audio-api';
+
 /* eslint-disable no-sync */
-/* global console, process, require */
+/* global console, process */
 const
-    fs = require('fs'),
-    fsp = require('fs').promises,
-    path = require('path'),
-    {createHash} = require('crypto'),
-    {AudioContext} = require('node-web-audio-api'),
-    ElevenLabs = require('./classes/ElevenLabs'),
-    getJSON = require('./helpers/getJSON'),
     CACHE_DIR = '.cache/tts',
     resolveVoiceId = (voice) => {
         if (!voice) {
@@ -108,7 +109,7 @@ const
         return mp3File;
     };
 
-module.exports = async (textOrArgs = {}) => {
+export default async (textOrArgs = {}) => {
     const
         isString = typeof textOrArgs === 'string',
         cmdArgs = isString ? {} : (textOrArgs ?? {}),

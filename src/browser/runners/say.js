@@ -1,14 +1,21 @@
+import {sha256HexSync} from '../../helpers/sha256.js';
+import {runYap} from '../../yap/fetchYap.js';
+import {applyServiceAuth} from '../../helpers/applyServiceAuth.js';
+import {createFflateZip} from '../../ports/fflateZip.js';
+import {pathJoin} from '../paths.js';
+import {writeResults} from '../writeResults.js';
+
 /**
  * Browser say — short ElevenLabs phrase, VFS cache, Web Audio playback.
  */
 
 const
-    {sha256HexSync} = require('../../helpers/sha256'),
-    {runYap} = require('../../yap/fetchYap'),
-    {applyServiceAuth} = require('../../helpers/applyServiceAuth'),
-    {createFflateZip} = require('../../ports/fflateZip'),
-    {pathJoin} = require('../paths'),
-    {writeResults} = require('../writeResults'),
+    
+    
+    
+    
+    
+    
     CACHE_DIR = '.cache/tts',
     resolveVoiceId = (voice) => {
         if (!voice) {
@@ -157,7 +164,7 @@ const
         };
     };
 
-module.exports = {
+export {
     runSay,
     cacheKey,
     CACHE_DIR

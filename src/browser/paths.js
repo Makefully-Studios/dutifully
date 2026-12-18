@@ -26,7 +26,7 @@ const
         return n.includes('/') ? n.slice(n.lastIndexOf('/') + 1) : n;
     };
 
-module.exports = {
+export {
     normalizeZipPath,
     pathJoin,
     leafName

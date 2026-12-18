@@ -1,9 +1,11 @@
+import {sha256HexSync} from '../helpers/sha256.js';
+
 /**
  * Browser-safe canonical JSON payload hashing (mirrors helpers/imageHash.hashPayload).
  */
 
 const
-    {sha256HexSync} = require('../helpers/sha256'),
+    
     canonical = (value) => {
         if (value == null || typeof value !== 'object') {
             return value;
@@ -23,7 +25,7 @@ const
     },
     hashPayload = (parts) => sha256HexSync(JSON.stringify(canonical(parts)));
 
-module.exports = {
+export {
     canonical,
     hashPayload
 };

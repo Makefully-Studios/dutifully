@@ -1,5 +1,6 @@
+import fs from 'node:fs';
+
 const
-    fs = require('fs'),
     getJSON = (path) => new Promise ((resolve, reject) => {
         fs.readFile(path, (err, data) => {
             if (err) {
@@ -20,7 +21,7 @@ const
         });
     });
 
-module.exports = async (path) => {
+export default async (path) => {
     let json = null;
     
     try {

@@ -1,9 +1,11 @@
+import {entryMatches, getEntry} from './manifest.js';
+
 /**
  * Voice-over dirty assessment using manifest-first policy.
  */
 
 const
-    {entryMatches, getEntry} = require('./manifest'),
+    
     matches = (file, types) => types.reduce(
         (prev, current) => prev || (file.slice(-(current.length + 1)) === `.${current}`),
         false
@@ -18,7 +20,7 @@ const
      * @param {string[]} [opts.fileTypes]
      */
     assessVoDiff = async ({
-        mode = 'dual',
+        mode = 'manifest',
         outputFiles = [],
         expectedHashes = {},
         manifest = null,
@@ -88,6 +90,6 @@ const
         };
     };
 
-module.exports = {
+export {
     assessVoDiff
 };

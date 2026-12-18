@@ -1,24 +1,13 @@
+import path from 'node:path';
+import Cheer from './Cheer.js';
+import {HASH_KEYS, hashPayload, fileContentHash, listImageFiles} from '../helpers/imageHash.js';
+import {assessImageOutputs, manifestUpdatesFor} from '../helpers/imageDiff.js';
+import {loadManifest, saveManifest, mergeManifest, createManifest, resolveManifestPath} from '../helpers/manifest.js';
+import {createNodeFs} from '../ports/nodeFs.js';
+import {ensureDir, readdirOrEmpty} from '../helpers/dirs.js';
+import {resolveJobExports} from '../helpers/jobExports.js';
+
 const
-    path = require('path'),
-    Cheer = require('./Cheer'),
-    {
-        HASH_KEYS,
-        hashPayload,
-        fileContentHash,
-        writeImageHashes,
-        listImageFiles
-    } = require('../helpers/imageHash'),
-    {assessImageOutputs, manifestUpdatesFor} = require('../helpers/imageDiff'),
-    {
-        loadManifest,
-        saveManifest,
-        mergeManifest,
-        createManifest,
-        resolveManifestPath
-    } = require('../helpers/manifest'),
-    {createNodeFs} = require('../ports/nodeFs'),
-    {ensureDir, readdirOrEmpty} = require('../helpers/dirs'),
-    {resolveJobExports} = require('../helpers/jobExports'),
     HASH_KEY = HASH_KEYS.packfully,
     packfullyAlias = (format) => {
         const
@@ -64,13 +53,13 @@ const
     Packfully = class Packfully extends Cheer {
         constructor (data) {
             super(data);
-            this.diffMode = data.diffMode ?? data.contents?.diffMode ?? 'dual';
+            this.diffMode = data.diffMode ?? data.contents?.diffMode ?? 'manifest';
             this.fsPort = data.fsPort ?? createNodeFs();
         }
 
         async checkDifference () {
             const
-                {config, diffMode, fsPort, contents, service} = this,
+                {config, fsPort, contents, service} = this,
                 {src, output, options = {}, format, exports: exportList, files: fileOptions = {}} = config;
 
             if (!src || !output) {
@@ -103,7 +92,6 @@ const
                 manifestPath = resolveManifestPath({service, config, contents}),
                 manifest = await loadManifest(fsPort, manifestPath),
                 {current, missing, present} = await assessImageOutputs({
-                    mode: diffMode,
                     outputDir: output,
                     expectedOutputs: expected,
                     inputHash,
@@ -146,13 +134,6 @@ const
                 atlases = (await readdirOrEmpty(output))
                     .filter((name) => name.startsWith(`${prefix}-`) && name.endsWith('.png'));
 
-            await writeImageHashes({
-                outputDir: output,
-                files: atlases,
-                inputHash,
-                hashKey: HASH_KEY
-            });
-
             // Drop prior atlas entries for this prefix that were removed, then stamp current set.
             const
                 prior = this.manifest?.entries ?? {},
@@ -175,4 +156,4 @@ const
         }
     };
 
-module.exports = Packfully;
+export default Packfully;

@@ -1,3 +1,5 @@
+import {sha256HexSync} from '../helpers/sha256.js';
+
 /**
  * Processes and manages transcript data with voice resolution and key normalization.
  * 
@@ -12,7 +14,7 @@
  */
 
 const
-    {sha256HexSync} = require('../helpers/sha256'),
+    
     sortKeys = (obj) => Object.fromEntries(Object.entries(obj).sort(([a], [b]) => a.localeCompare(b))),
     resolveVoice = (voice, speaker) => {
         if (typeof voice === 'string') {
@@ -74,4 +76,4 @@ const
         }
     };
 
-module.exports = Transcript;
+export default Transcript;

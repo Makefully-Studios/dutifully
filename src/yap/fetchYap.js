@@ -184,7 +184,7 @@ const
         }
     };
 
-module.exports = {
+export {
     runYap,
     authHeaders,
     cleanPath

@@ -1,10 +1,13 @@
+import {normalizeZipPath, pathJoin, leafName} from './paths.js';
+import {MANIFEST_FILENAME} from '../helpers/manifest.js';
+
 /**
  * Unpack Yap zip entries into VFS output; parse log.json errors.
  */
 
 const
-    {normalizeZipPath, pathJoin, leafName} = require('./paths'),
-    {MANIFEST_FILENAME} = require('../helpers/manifest'),
+    
+    
     writeResults = async (fsPort, output, resultFiles = {}) => {
         const
             written = new Set(),
@@ -87,7 +90,7 @@ const
         }
     };
 
-module.exports = {
+export {
     writeResults,
     assertFilesExist
 };

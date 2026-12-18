@@ -1,9 +1,10 @@
+import {entryMatches} from '../helpers/manifest.js';
+
 /**
  * Manifest-only image dirty checks (no Node fs / getImageFile).
  */
 
 const
-    {entryMatches} = require('../helpers/manifest'),
     /**
      * @param {object} opts
      * @param {string[]} opts.expectedOutputs
@@ -47,6 +48,6 @@ const
         };
     };
 
-module.exports = {
+export {
     assessImageOutputsManifest
 };

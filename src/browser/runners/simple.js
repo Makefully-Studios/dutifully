@@ -1,14 +1,20 @@
+import {applyServiceAuth} from '../../helpers/applyServiceAuth.js';
+import {runYap} from '../../yap/fetchYap.js';
+import {packDirectory} from '../packVfs.js';
+import {leafName} from '../paths.js';
+import {writeResults} from '../writeResults.js';
+
 /**
  * Easy browser runners: translate, metadata, classfully, rasterize, ffmpeg.
  * Zip + Yap; no client-side dirty checks (match Node stub behavior).
  */
 
 const
-    {applyServiceAuth} = require('../../helpers/applyServiceAuth'),
-    {runYap} = require('../../yap/fetchYap'),
-    {packDirectory} = require('../packVfs'),
-    {leafName} = require('../paths'),
-    {writeResults} = require('../writeResults'),
+    
+    
+    
+    
+    
     MATRIX_EXTS = new Set(['csv', 'tsv']),
     runDirectoryJob = async ({
         cheerfullyService,
@@ -145,7 +151,7 @@ const
         return {skipped: false, choreId: yapResult.choreId, logs: yapResult.logs};
     };
 
-module.exports = {
+export {
     runDirectoryJob,
     runTranslateJob,
     runMetadataJob

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
+import say from './src/say.js';
 
 const
-    say = require('./src/say'),
     text = process.argv.slice(2).join(' ').trim();
 
 if (!text) {

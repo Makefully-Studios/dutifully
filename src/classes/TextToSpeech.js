@@ -1,24 +1,13 @@
+import fs from 'node:fs/promises';
+import Cheer from './Cheer.js';
+import Metadata from './Metadata.js';
+import Transcript from './Transcript.js';
+import {ensureDir, readdirOrEmpty} from '../helpers/dirs.js';
+import {createNodeFs} from '../ports/nodeFs.js';
+import {assessVoDiff} from '../helpers/voDiff.js';
+import {loadManifest, saveManifest, mergeManifest, createManifest, resolveManifestPath} from '../helpers/manifest.js';
+
 const
-    Cheer = require('./Cheer'),
-    Metadata = require('./Metadata'),
-    Transcript = require('./Transcript'),
-    fs = require('fs').promises,
-    getFileData = require('../helpers/getFileData'),
-    {ensureDir, readdirOrEmpty} = require('../helpers/dirs'),
-    {createNodeFs} = require('../ports/nodeFs'),
-    {assessVoDiff} = require('../helpers/voDiff'),
-    {
-        loadManifest,
-        saveManifest,
-        mergeManifest,
-        createManifest,
-        resolveManifestPath
-    } = require('../helpers/manifest'),
-    id3 = require('node-id3').Promise,
-    isoLanguageMap = {
-        'en-US': 'eng',
-        'es-ES': 'spa'
-    },
     captionText = (caption) => (Array.isArray(caption) ? caption : [caption])
         .map((cap) => cap?.caption ?? cap ?? null)
         .filter((cap) => cap !== null)
@@ -38,36 +27,6 @@ const
             }
         }
     },
-    appendMP3Meta = async ({album, captions, generated = false, language, output, voice}) => {
-        if (output) {
-            await ensureDir(output);
-        }
-
-        const
-            ids = Object.keys(captions);
-
-        for (let i = 0; i < ids.length; i++) {
-            const
-                id = ids[i],
-                text = captionText(captions[id]),
-                tags = {
-                    album,
-                    title: clamp(text, 40),
-                    unsynchronisedLyrics: {
-                        language: isoLanguageMap[language] ?? 'eng',
-                        text
-                    }
-                };
-
-            await id3.update(tags, `${output}${id}.mp3`);
-
-            if (generated) {
-                console.log(`Voice generated for "${id}".`);
-            } else {
-                console.log(`Voice meta data updated for "${id}".`);
-            }
-        }
-    },
     mapReduction = (map, list) => list.reduce((obj, file) => {
         const
             id = file.substring(0, file.length - 4);
@@ -83,9 +42,7 @@ const
             super(data);
             this.album = album;
             this.encodedBy = encodedBy;
-            // 'dual' = manifest preferred, embed fallback (Node default through current major)
-            // 'manifest' = manifest only (browser)
-            this.diffMode = data.diffMode ?? data.contents?.diffMode ?? 'dual';
+            this.diffMode = data.diffMode ?? data.contents?.diffMode ?? 'manifest';
             this.fsPort = data.fsPort ?? createNodeFs();
         }
 
@@ -122,7 +79,7 @@ const
 
         async checkDifference () {
             const
-                {album, config, encodedBy = '', transcripts, diffMode, fsPort, contents, service} = this,
+                {album, config, encodedBy = '', transcripts, fsPort, contents, service} = this,
                 {output, files = {}, language, updateAllMetaData = false} = config;
 
             if (output) {
@@ -152,21 +109,10 @@ const
                 manifestPath = resolveManifestPath({service, config, contents}),
                 manifest = await loadManifest(fsPort, manifestPath),
                 {missing, present, unlisted} = await assessVoDiff({
-                    mode: diffMode,
+                    mode: 'manifest',
                     outputFiles,
                     expectedHashes,
-                    manifest,
-                    readEmbedHash: diffMode === 'dual'
-                        ? async (file) => {
-                            try {
-                                return (await getFileData(`${output}${file}`, 'mp3')).getHash({
-                                    hashKey: 'GenerationHash'
-                                });
-                            } catch (e) {
-                                return null;
-                            }
-                        }
-                        : undefined
+                    manifest
                 });
 
             this.manifest = manifest;
@@ -208,7 +154,6 @@ const
 
         /**
          * Retag existing VO via Cheerfully `metadata` service (mp3 / webm).
-         * Falls back to local ID3 writes if the metadata chore fails.
          */
         async updatePresentMeta ({album, captions, language, output, present}) {
             const
@@ -232,32 +177,22 @@ const
                     };
                 });
 
-            try {
-                const
-                    job = new Metadata({
-                        config: {files: tagFiles},
-                        contents: {
-                            ...contents,
-                            service: 'metadata',
-                            output,
-                            extract: true
-                        },
-                        mediaFiles
-                    });
+            const
+                job = new Metadata({
+                    config: {files: tagFiles},
+                    contents: {
+                        ...contents,
+                        service: 'metadata',
+                        output,
+                        extract: true
+                    },
+                    mediaFiles
+                });
 
-                await job.send({instanceId: `${contents.id || 'tts'}-metadata`});
-                present.forEach((filename) => {
-                    console.log(`Voice meta data updated for "${filename.substring(0, filename.lastIndexOf('.'))}".`);
-                });
-            } catch (e) {
-                console.warn(`metadata service failed (${e.message || e}); falling back to local MP3 ID3 writes.`);
-                await appendMP3Meta({
-                    album,
-                    captions,
-                    language,
-                    output
-                });
-            }
+            await job.send({instanceId: `${contents.id || 'tts'}-metadata`});
+            present.forEach((filename) => {
+                console.log(`Voice meta data updated for "${filename.substring(0, filename.lastIndexOf('.'))}".`);
+            });
         }
 
         async afterExport (...args) {
@@ -336,4 +271,4 @@ const
         }
     };
 
-module.exports = TextToSpeech;
+export default TextToSpeech;

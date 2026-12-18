@@ -1,3 +1,9 @@
+import {send} from './browser/send.js';
+import {runSay} from './browser/runners/say.js';
+import {createMemoryFs} from './ports/memoryFs.js';
+import {createFflateZip} from './ports/fflateZip.js';
+import {MANIFEST_FILENAME, DEFAULT_MANIFEST_DIR, resolveManifestPath} from './helpers/manifest.js';
+
 /**
  * Browser entry for @makefully/dutifully/browser
  *
@@ -6,11 +12,6 @@
  */
 
 const
-    {send} = require('./browser/send'),
-    {runSay} = require('./browser/runners/say'),
-    {createMemoryFs} = require('./ports/memoryFs'),
-    {createFflateZip} = require('./ports/fflateZip'),
-    {MANIFEST_FILENAME, DEFAULT_MANIFEST_DIR, resolveManifestPath} = require('./helpers/manifest'),
     /**
      * @param {object} options
      * @param {object} options.fs injected VFS
@@ -71,7 +72,7 @@ const
         };
     };
 
-module.exports = {
+export {
     createDutifully,
     createMemoryFs,
     createFflateZip,

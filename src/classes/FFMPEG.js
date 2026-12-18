@@ -1,5 +1,6 @@
+import Cheer from './Cheer.js';
+
 const
-    Cheer = require('./Cheer'),
     FFMPEG = class FFMPEG extends Cheer {
         beforeSend (archive) {
             const
@@ -10,4 +11,4 @@ const
         }
     };
 
-module.exports = FFMPEG;
+export default FFMPEG;

@@ -1,9 +1,9 @@
+import assert from 'node:assert';
+import {normalizeOnly, filterJobsById} from '../src/helpers/filterJobs.js';
+
 /**
  * filterJobs — run with: npm test
  */
-const
-    assert = require('assert'),
-    {normalizeOnly, filterJobsById} = require('../src/helpers/filterJobs.js');
 
 // normalizeOnly
 assert.strictEqual(normalizeOnly(undefined), null);

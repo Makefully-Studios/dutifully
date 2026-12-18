@@ -1,6 +1,7 @@
+import fs from 'node:fs/promises';
+import {ensureParentDir} from '../helpers/dirs.js';
+
 const
-    fs = require('fs').promises,
-    {ensureParentDir} = require('../helpers/dirs'),
     File = class {
         constructor ({fileType}) {
             this.data = null;
@@ -26,4 +27,4 @@ const
         }
     }
 
-module.exports = File;
+export default File;

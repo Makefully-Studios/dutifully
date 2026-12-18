@@ -1,9 +1,11 @@
+import {zipSync, unzipSync, strToU8, strFromU8} from 'fflate';
+
 /**
  * Zip pack/unpack via fflate (browser-safe, no Node streams).
  */
 
 const
-    {zipSync, unzipSync, strToU8, strFromU8} = require('fflate'),
+    
     createFflateZip = () => ({
         async pack (files = {}) {
             const
@@ -39,6 +41,6 @@ const
         strFromU8
     });
 
-module.exports = {
+export {
     createFflateZip
 };

@@ -1,29 +1,19 @@
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import http from 'node:http';
+import https from 'node:https';
+import cheer from '../src/index.js';
+import {describe, it, before} from 'node:test';
+import {createDutifully, createMemoryFs} from '../src/browser.js';
+import {mkTemp, slashDir} from '../test/helpers/fs.js';
+import {root, loadEnv, normalizeLiveEnv, assertLiveEnv, pingServer, withSendSpy, captureWarns, assertNoJobErrors, copyDirFiles, seedMemoryFsFromDir} from './helpers.js';
+
 /**
  * Full live Cheerfully sign-off suite.
  * Requires env-cheerfully.json and a reachable server. Missing config is a failure.
  */
 const
-    {describe, it, before} = require('node:test'),
-    assert = require('node:assert/strict'),
-    fs = require('fs').promises,
-    path = require('path'),
-    http = require('http'),
-    https = require('https'),
-    cheer = require('../src/index.js'),
-    {createDutifully, createMemoryFs} = require('../src/browser.js'),
-    {mkTemp, slashDir} = require('../test/helpers/fs.js'),
-    {
-        root,
-        loadEnv,
-        normalizeLiveEnv,
-        assertLiveEnv,
-        pingServer,
-        withSendSpy,
-        captureWarns,
-        assertNoJobErrors,
-        copyDirFiles,
-        seedMemoryFsFromDir
-    } = require('./helpers.js'),
     LIVE_TIMEOUT = 10 * 60 * 1000,
     MIN_LOTTIE = {
         v: '5.5.7',

@@ -1,31 +1,44 @@
+import LipSync from './classes/LipSync.js';
+import Translate from './classes/Translate.js';
+import getJSON from './helpers/getJSON.js';
+import say from './say.js';
+import Classfully from './classes/Classfully.js';
+import ElevenLabs from './classes/ElevenLabs.js';
+import FFMPEG from './classes/FFMPEG.js';
+import Metadata from './classes/Metadata.js';
+import Packfully from './classes/Packfully.js';
+import Polly from './classes/Polly.js';
+import Rasterize from './classes/Rasterize.js';
+import Sharp from './classes/Sharp.js';
+import Stackfully from './classes/Stackfully.js';
+import Transcription from './classes/Transcription.js';
+import {normalizeOnly, filterJobsById} from './helpers/filterJobs.js';
+import {isUmbrella, resolveProviderService} from './helpers/resolveProviderService.js';
+
 /* eslint-disable no-sync */
-/* global console, process, require */
+/* global console, process */
 const
-    LipSync = require('./classes/LipSync'),
-    Translate = require('./classes/Translate'),
     parsers = {
         allosaurus: LipSync,
         amazontranslate: Translate,
-        classfully: require('./classes/Classfully'),
+        classfully: Classfully,
         deepl: Translate,
-        elevenlabs: require('./classes/ElevenLabs'),
-        ffmpeg: require('./classes/FFMPEG'),
+        elevenlabs: ElevenLabs,
+        ffmpeg: FFMPEG,
         googletranslate: Translate,
-        metadata: require('./classes/Metadata'),
+        metadata: Metadata,
         microsofttranslate: Translate,
-        packfully: require('./classes/Packfully'),
-        polly: require('./classes/Polly'),
-        rasterize: require('./classes/Rasterize'),
+        packfully: Packfully,
+        polly: Polly,
+        rasterize: Rasterize,
         rhubarb: LipSync,
-        sharp: require('./classes/Sharp'),
-        stackfully: require('./classes/Stackfully'),
-        transcription: require('./classes/Transcription'),
+        sharp: Sharp,
+        stackfully: Stackfully,
+        transcription: Transcription,
         // Concrete only — umbrellas (translate / lipsync / voiceover) resolve first.
         translate: Translate
     },
-    getJSON = require('./helpers/getJSON'),
-    {normalizeOnly, filterJobsById} = require('./helpers/filterJobs'),
-    {isUmbrella, resolveProviderService} = require('./helpers/resolveProviderService'),
+
     send = async function (contents) {
         const
             {id, service} = contents,
@@ -95,19 +108,19 @@ const
 
 const cheer = async (cmdArgs) => {
     const
-        package = await getJSON('./package.json') ?? {},
+        pkg = await getJSON('./package.json') ?? {},
         config = await getJSON('./cheerfully.json') ?? {},
         env = await getJSON('./env-cheerfully.json') ?? {};
 
     await send({
-        id: `${package.name}-${package.version}`,
-        package,
+        id: `${pkg.name}-${pkg.version}`,
+        package: pkg,
         ...config,
         ...env,
         ...cmdArgs
     });
 };
 
-cheer.say = require('./say');
+cheer.say = say;
 
-module.exports = cheer;
+export default cheer;

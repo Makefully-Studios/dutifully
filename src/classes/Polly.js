@@ -1,7 +1,6 @@
-const
-    TextToSpeech = require('./TextToSpeech');
+import TextToSpeech from './TextToSpeech.js';
 
-module.exports = class Polly extends TextToSpeech {
+export default class Polly extends TextToSpeech {
     constructor (data) {
         data.album = data.contents.id;
         data.encodedBy = 'Amazon Polly';

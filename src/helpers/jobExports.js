@@ -176,7 +176,7 @@ const resolveJobExports = (job = {}, serviceId, {sourceExt, defaultFormats} = {}
     return constrained.length ? constrained : applyConstraints([catalog.formats[0]], catalog.constraints, {sourceExt});
 };
 
-module.exports = {
+export {
     EXPORT_CATALOG,
     WEB_M_SOURCE_EXTS,
     isWebMExt,

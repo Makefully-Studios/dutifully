@@ -1,15 +1,16 @@
+import fs from 'node:fs/promises';
+import crypto from 'node:crypto';
+import File from './File.js';
+import getJSON from '../helpers/getJSON.js';
+import {ensureParentDir} from '../helpers/dirs.js';
+
 const
-    crypto = require('crypto'),
-    fs = require('fs').promises,
-    File = require("./File"),
-    {ensureParentDir} = require('../helpers/dirs'),
-    getJSON = require('../helpers/getJSON'),
     sortKeys = (obj) => Object.keys(obj).sort().reduce((s, key) => {
         s[key] = obj[key];
         return s;
     }, {});
 
-module.exports = class JSONFile extends File {
+export default class JSONFile extends File {
     async load (path) {
         await super.load(path);
         this.data = await getJSON(path) ?? {};

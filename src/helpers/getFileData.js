@@ -1,15 +1,14 @@
+import JSONFile from '../formats/JSONFile.js';
+import LRC from '../formats/LRC.js';
+import WebM from '../formats/WebM.js';
+import SAMI from '../formats/SAMI.js';
+import SRT from '../formats/SRT.js';
+import VTT from '../formats/VTT.js';
+
 const
-    JSONFile = require("../formats/JSONFile"),
-    LRC = require("../formats/LRC"),
-    MP3 = require("../formats/MP3"),
-    WebM = require("../formats/WebM"),
-    SAMI = require("../formats/SAMI"),
-    SRT = require("../formats/SRT"),
-    VTT = require("../formats/VTT"),
     formats = {
         json: JSONFile,
         lrc: LRC,
-        mp3: MP3,
         webm: WebM,
         weba: WebM,
         sami: SAMI,
@@ -18,7 +17,7 @@ const
         vtt: VTT
     };
 
-module.exports = async (path, fileType) => {
+export default async (path, fileType) => {
     const
         lcFormat = fileType.toLowerCase(),
         File = formats[lcFormat] ?? formats.JSONFile;

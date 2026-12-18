@@ -1,23 +1,12 @@
+import path from 'node:path';
+import Cheer from './Cheer.js';
+import {HASH_KEYS, hashPayload, fileContentHash, listImageFiles} from '../helpers/imageHash.js';
+import {assessImageOutputs, manifestUpdatesFor} from '../helpers/imageDiff.js';
+import {loadManifest, saveManifest, mergeManifest, createManifest, resolveManifestPath} from '../helpers/manifest.js';
+import {createNodeFs} from '../ports/nodeFs.js';
+import {ensureDir} from '../helpers/dirs.js';
+
 const
-    path = require('path'),
-    Cheer = require('./Cheer'),
-    {
-        HASH_KEYS,
-        hashPayload,
-        fileContentHash,
-        writeImageHashes,
-        listImageFiles
-    } = require('../helpers/imageHash'),
-    {assessImageOutputs, manifestUpdatesFor} = require('../helpers/imageDiff'),
-    {
-        loadManifest,
-        saveManifest,
-        mergeManifest,
-        createManifest,
-        resolveManifestPath
-    } = require('../helpers/manifest'),
-    {createNodeFs} = require('../ports/nodeFs'),
-    {ensureDir} = require('../helpers/dirs'),
     HASH_KEY = HASH_KEYS.stackfully,
     collectLayerInputs = (layers = []) => {
         const
@@ -35,13 +24,13 @@ const
     Stackfully = class Stackfully extends Cheer {
         constructor (data) {
             super(data);
-            this.diffMode = data.diffMode ?? data.contents?.diffMode ?? 'dual';
+            this.diffMode = data.diffMode ?? data.contents?.diffMode ?? 'manifest';
             this.fsPort = data.fsPort ?? createNodeFs();
         }
 
         async checkDifference () {
             const
-                {config, diffMode, fsPort, contents, service} = this,
+                {config, fsPort, contents, service} = this,
                 {src, output, options = {}, outputs = {}, files: fileOptions = {}} = config;
 
             if (!src || !output) {
@@ -97,7 +86,6 @@ const
                         layers: layerHashes
                     }),
                     {current} = await assessImageOutputs({
-                        mode: diffMode,
                         outputDir: output,
                         expectedOutputs: [outName],
                         inputHash,
@@ -150,12 +138,6 @@ const
                 if (!inputHash) {
                     continue;
                 }
-                await writeImageHashes({
-                    outputDir: output,
-                    files: [name],
-                    inputHash,
-                    hashKey: HASH_KEY
-                });
                 Object.assign(updates, manifestUpdatesFor([name], inputHash, HASH_KEY));
             }
 
@@ -178,4 +160,4 @@ const
         }
     };
 
-module.exports = Stackfully;
+export default Stackfully;

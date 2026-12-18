@@ -1,11 +1,20 @@
+import fs from 'node:fs/promises';
+import Cheer from './Cheer.js';
+import getJSON from '../helpers/getJSON.js';
+import {resolveJobExports, isWebMExt} from '../helpers/jobExports.js';
+import {ensureDir, ensureParentDir, readdirOrEmpty} from '../helpers/dirs.js';
+import {fileContentHash, hashPayload} from '../helpers/imageHash.js';
+import {createNodeFs} from '../ports/nodeFs.js';
+import {
+    loadManifest,
+    saveManifest,
+    mergeManifest,
+    createManifest,
+    resolveManifestPath,
+    entryMatches
+} from '../helpers/manifest.js';
+
 const
-    Cheer = require('./Cheer'),
-    fs = require('fs').promises,
-    getJSON = require('../helpers/getJSON'),
-    {resolveJobExports, isWebMExt} = require('../helpers/jobExports'),
-    {ensureDir, ensureParentDir, readdirOrEmpty} = require('../helpers/dirs'),
-    id3 = require('node-id3').Promise,
-    getFileData = require('../helpers/getFileData'),
     fileExt = (file) => {
         const
             i = file.lastIndexOf('.');
@@ -28,46 +37,6 @@ const
     },
     AUDIO_SRC_EXTS = ['mp3', 'webm', 'weba'],
     stripExt = (file) => file.replace(/\.[^.]+$/, ''),
-    combine = async (path, fileType) => {
-        const
-            files = (await readdirOrEmpty(path)).filter(filter.bind(null, fileType)),
-            list = [];
-        
-        for (let i = 0; i < files.length; i++) {
-            const
-                file = files[i],
-                ext = fileExt(file);
-
-            if (fileType === 'mp3') {
-                const
-                    {synchronisedLyrics} = await id3.read(`${path}${file}`);
-
-                if (synchronisedLyrics) {
-                    const
-                        index = synchronisedLyrics.map(({shortText}) => shortText).indexOf('lipsync');
-
-                    if (index >= 0) {
-                        list.push(stripExt(file));
-                    }
-                }
-            } else if (fileType === 'webm' || isWebMExt(ext)) {
-                try {
-                    const
-                        webm = await getFileData(`${path}${file}`, ext);
-
-                    if (webm.hasTimedTrack('lipsync')) {
-                        list.push(stripExt(file));
-                    }
-                } catch (e) {
-                    // ignore unreadable webm/weba
-                }
-            } else {
-                list.push(stripExt(file));
-            }
-        }
-
-        return list;
-    },
     sortKeys = (obj) => Object.keys(obj).sort().reduce((s, key) => {
         s[key] = obj[key];
         return s;
@@ -80,6 +49,11 @@ const
         return obj;
     }, {}),
     LipSync = class LipSync extends Cheer {
+        constructor (data) {
+            super(data);
+            this.fsPort = data.fsPort ?? createNodeFs();
+        }
+
         async prepare (data) {
             this.differenceOnly = false;
             this.updateList = null;
@@ -89,14 +63,19 @@ const
 
         async checkDifference () {
             const
-                {config, service} = this,
+                {config, service, fsPort, contents} = this,
                 {files = {}, options = {}, output, src, exports: configExports} = config,
                 exportFormats = resolveJobExports({
                     exports: configExports,
                     options
                 }, service, {defaultFormats: ['json']}),
                 usesJsonAggregate = exportFormats.includes('json'),
-                file = 'mouthCues.json';
+                file = 'mouthCues.json',
+                manifestPath = resolveManifestPath({service, config, contents}),
+                manifest = await loadManifest(fsPort, manifestPath),
+                hashes = {},
+                srcIds = new Set(),
+                list = [];
 
             if (output) {
                 await ensureDir(output);
@@ -104,69 +83,34 @@ const
 
             const
                 raw = usesJsonAggregate ? await getJSON(`${output}${file}`) ?? {} : null,
-                formatLists = {},
-                loadFormatList = async (formatId) => {
-                    if (formatId === 'json') {
-                        return raw ? Object.keys(raw) : [];
-                    }
-
-                    formatLists[formatId] = formatLists[formatId] ?? await combine(output, formatId);
-                    return formatLists[formatId];
-                },
-                markDone = (id) => {
-                    if (raw) {
-                        delete raw[id];
-                    }
-
-                    exportFormats.forEach((formatId) => {
-                        if (formatId === 'json') {
-                            return;
-                        }
-
-                        const
-                            list = formatLists[formatId];
-
-                        if (!list) {
-                            return;
-                        }
-
-                        const
-                            index = list.indexOf(id);
-
-                        if (index >= 0) {
-                            list.splice(index, 1);
-                        }
-                    });
-                },
-                isCurrent = async (id) => {
-                    for (let i = 0; i < exportFormats.length; i++) {
-                        const
-                            formatId = exportFormats[i],
-                            list = await loadFormatList(formatId);
-
-                        if (list.indexOf(id) < 0) {
-                            return false;
-                        }
-                    }
-
-                    markDone(id);
-                    return true;
-                },
                 mergeLipSync = async (newLipSync = false) => {
                     const
                         staleIds = new Set();
 
                     if (raw) {
-                        Object.keys(raw).forEach((key) => staleIds.add(key));
+                        Object.keys(raw).forEach((key) => {
+                            if (!srcIds.has(key)) {
+                                staleIds.add(key);
+                            }
+                        });
                     }
 
-                    exportFormats.forEach((formatId) => {
+                    for (const formatId of exportFormats) {
                         if (formatId === 'json') {
-                            return;
+                            continue;
                         }
 
-                        (formatLists[formatId] || []).forEach((key) => staleIds.add(key));
-                    });
+                        for (const name of await readdirOrEmpty(output)) {
+                            if (filter(formatId, name)) {
+                                const
+                                    id = stripExt(name);
+
+                                if (!srcIds.has(id)) {
+                                    staleIds.add(id);
+                                }
+                            }
+                        }
+                    }
 
                     for (const key of staleIds) {
                         if (raw) {
@@ -198,15 +142,23 @@ const
                     }
 
                     return staleIds.size;
-                },
-                list = [];
+                };
 
             for (const ext of AUDIO_SRC_EXTS) {
                 for (const fileName of (await readdirOrEmpty(src)).filter(filter.bind(null, ext))) {
                     const
-                        id = stripExt(fileName);
+                        id = stripExt(fileName),
+                        sourceHash = await fileContentHash(`${src}${fileName}`),
+                        inputHash = hashPayload({
+                            source: sourceHash,
+                            formats: exportFormats,
+                            service
+                        });
 
-                    if (!(await isCurrent(id))) {
+                    srcIds.add(id);
+                    hashes[fileName] = {inputHash, id};
+
+                    if (!entryMatches(manifest, `lipsync:${id}`, inputHash)) {
                         list.push(fileName);
                     }
                 }
@@ -229,6 +181,10 @@ const
 
             this.differenceOnly = true;
             this.exportFormats = exportFormats;
+            this.manifest = manifest;
+            this.manifestPath = manifestPath;
+            this.inputHashes = hashes;
+            this.mergeLipSync = mergeLipSync;
 
             if (list.length === 0) {
                 if (await mergeLipSync()) {
@@ -239,7 +195,6 @@ const
             }
             this.updateList = list;
             config.files = mapReduction(files, list);
-            this.mergeLipSync = mergeLipSync;
         }
 
         beforeSend (archive) {
@@ -256,12 +211,42 @@ const
             super.beforeSend(archive);
         }
 
-        afterExport (...args) {
+        async afterExport (...args) {
+            const
+                {updateList, inputHashes, fsPort, service, contents, config, manifestPath} = this,
+                list = updateList ?? [],
+                updates = {};
+
             if (this.mergeLipSync) {
-                this.mergeLipSync(true);
+                await this.mergeLipSync(true);
             }
-            super.afterExport(...args)
+
+            for (const filename of list) {
+                const
+                    info = inputHashes?.[filename];
+
+                if (info) {
+                    updates[`lipsync:${info.id}`] = {hash: info.inputHash, key: 'LipSyncHash'};
+                }
+            }
+
+            if (Object.keys(updates).length) {
+                const
+                    pathForManifest = manifestPath ?? resolveManifestPath({service, config, contents}),
+                    next = mergeManifest(
+                        this.manifest ?? createManifest(service),
+                        updates,
+                        [],
+                        service
+                    );
+
+                await saveManifest(fsPort, pathForManifest, next);
+                this.manifest = next;
+                this.manifestPath = pathForManifest;
+            }
+
+            super.afterExport(...args);
         }
     };
 
-module.exports = LipSync;
+export default LipSync;

@@ -1,8 +1,9 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import Cheer from '../src/classes/Cheer.js';
+
 const
-    fs = require('fs').promises,
-    path = require('path'),
-    Cheer = require('../src/classes/Cheer.js'),
-    root = path.join(__dirname, '..'),
+    root = path.join(import.meta.dirname, '..'),
     loadEnv = async () => {
         const
             envPath = path.join(root, 'env-cheerfully.json');
@@ -128,7 +129,7 @@ const
         }
     };
 
-module.exports = {
+export {
     root,
     loadEnv,
     normalizeLiveEnv,

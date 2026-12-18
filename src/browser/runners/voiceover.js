@@ -1,21 +1,16 @@
+import Transcript from '../../classes/Transcript.js';
+import {applyServiceAuth} from '../../helpers/applyServiceAuth.js';
+import {assessVoDiff} from '../../helpers/voDiff.js';
+import {loadManifest, saveManifest, mergeManifest, createManifest, resolveManifestPath} from '../../helpers/manifest.js';
+import {runYap} from '../../yap/fetchYap.js';
+import {pathJoin, leafName} from '../paths.js';
+import {writeResults, assertFilesExist} from '../writeResults.js';
+
 /**
  * Browser voiceover / elevenlabs / polly runner (manifest-only).
  */
 
 const
-    Transcript = require('../../classes/Transcript'),
-    {applyServiceAuth} = require('../../helpers/applyServiceAuth'),
-    {assessVoDiff} = require('../../helpers/voDiff'),
-    {
-        loadManifest,
-        saveManifest,
-        mergeManifest,
-        createManifest,
-        resolveManifestPath
-    } = require('../../helpers/manifest'),
-    {runYap} = require('../../yap/fetchYap'),
-    {pathJoin, leafName} = require('../paths'),
-    {writeResults, assertFilesExist} = require('../writeResults'),
     ENCODED_BY = {
         elevenlabs: 'ElevenLabs',
         polly: 'Amazon Polly'
@@ -153,7 +148,7 @@ const
         };
     };
 
-module.exports = {
+export {
     runVoiceoverJob,
     ENCODED_BY
 };

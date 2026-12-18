@@ -1,9 +1,10 @@
+import {normalizeZipPath, pathJoin, leafName} from './paths.js';
+
 /**
  * Build Yap extraFiles maps from an injected VFS.
  */
 
 const
-    {normalizeZipPath, pathJoin, leafName} = require('./paths'),
     /**
      * @param {object} fsPort
      * @param {string[]} paths relative paths under root (or absolute VFS paths if root empty)
@@ -66,7 +67,7 @@ const
         return extra;
     };
 
-module.exports = {
+export {
     packFiles,
     packDirectory,
     listAllFiles

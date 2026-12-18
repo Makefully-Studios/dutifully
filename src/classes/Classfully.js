@@ -1,5 +1,6 @@
+import Cheer from './Cheer.js';
+
 const
-    Cheer = require('./Cheer'),
     Classfully = class Classfully extends Cheer {
         beforeSend (archive) {
             const
@@ -12,4 +13,4 @@ const
         }
     };
 
-module.exports = Classfully;
+export default Classfully;

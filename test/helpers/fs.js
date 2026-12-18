@@ -1,13 +1,12 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
 const
-    fs = require('fs').promises,
-    os = require('os'),
-    path = require('path'),
-    id3 = require('node-id3'),
     mkTemp = async (prefix = 'dutifully-') => fs.mkdtemp(path.join(os.tmpdir(), prefix)),
-    writeMp3 = async (filePath, tags = {}) => {
+    writeMp3 = async (filePath) => {
         await fs.mkdir(path.dirname(filePath), {recursive: true});
-        await fs.writeFile(filePath, Buffer.alloc(0));
-        id3.write(tags, filePath);
+        await fs.writeFile(filePath, Buffer.from('ID3dutifully-fixture'));
         return filePath;
     },
     slashDir = (dir) => {
@@ -17,7 +16,7 @@ const
         return normalized.endsWith('/') ? normalized : `${normalized}/`;
     };
 
-module.exports = {
+export {
     mkTemp,
     writeMp3,
     slashDir

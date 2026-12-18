@@ -1,7 +1,7 @@
 #!/usr/bin/env node
+import cheer from './src/index.js';
 
 const
-    cheer = require('./src/index'),
     getArgsAsObj = () => {
         const
             {argv: args} = process,

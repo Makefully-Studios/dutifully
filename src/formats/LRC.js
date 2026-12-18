@@ -1,10 +1,11 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import File from './File.js';
+
 const
-    fs = require('fs').promises,
-    os = require('os'),
-    File = require("./File"),
     getSeparater = (str) => str.indexOf(os.EOL) >= 0 ? os.EOL : '\n';
 
-module.exports = class LRC extends File {
+export default class LRC extends File {
     async load (path) {
         await super.load(path);
         this.data = await fs.readFile(path, 'utf8');

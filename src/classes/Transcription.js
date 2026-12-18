@@ -1,14 +1,22 @@
+import fs from 'node:fs/promises';
+import Cheer from './Cheer.js';
+import Transcript from './Transcript.js';
+import getFileData from '../helpers/getFileData.js';
+import getJSON from '../helpers/getJSON.js';
+import {resolveJobExports} from '../helpers/jobExports.js';
+import {ensureDir, readdirOrEmpty} from '../helpers/dirs.js';
+import {fileContentHash, hashPayload} from '../helpers/imageHash.js';
+import {createNodeFs} from '../ports/nodeFs.js';
+import {
+    loadManifest,
+    saveManifest,
+    mergeManifest,
+    createManifest,
+    resolveManifestPath,
+    entryMatches
+} from '../helpers/manifest.js';
+
 const
-    Cheer = require('./Cheer'),
-    Transcript = require('./Transcript'),
-    fs = require('fs').promises,
-    getCaptions = require('../helpers/getCaptions'),
-    getFileData = require('../helpers/getFileData'),
-    getJSON = require('../helpers/getJSON'),
-    {resolveJobExports} = require('../helpers/jobExports'),
-    {ensureDir, readdirOrEmpty} = require('../helpers/dirs'),
-    SEPARATE_CHARACTER = '|',
-    JOIN_CHARACTER = '^',
     filter = (fileType, file) => (file.indexOf('.') !== 0) && (file.slice(-(fileType.length + 1)) === `.${fileType}`),
     AUDIO_SRC_EXTS = ['mp3', 'webm', 'weba'],
     stripExt = (file) => file.replace(/\.[^.]+$/, ''),
@@ -20,6 +28,11 @@ const
         return obj;
     }, {}),
     Transcription = class Transcription extends Cheer {
+        constructor (data) {
+            super(data);
+            this.fsPort = data.fsPort ?? createNodeFs();
+        }
+
         async prepare (data) {
             this.differenceOnly = false;
             this.updateList = null;
@@ -45,95 +58,80 @@ const
 
         async checkDifference () {
             const
-                {config} = this,
+                {config, transcripts, fsPort, contents, service} = this,
                 {files, format = 'json', exports, output, src} = config,
                 exportFormats = resolveJobExports({format, exports}, 'transcription', {
                     defaultFormats: [format || 'json']
                 }),
-                formatState = {};
+                manifestPath = resolveManifestPath({service, config, contents}),
+                manifest = await loadManifest(fsPort, manifestPath),
+                hashes = {},
+                list = [],
+                srcIds = new Set();
 
             if (output) {
                 await ensureDir(output);
             }
 
-            for (let i = 0; i < exportFormats.length; i++) {
-                const
-                    fileType = exportFormats[i];
+            for (const ext of AUDIO_SRC_EXTS) {
+                for (const file of (await readdirOrEmpty(src)).filter(filter.bind(null, ext))) {
+                    const
+                        id = stripExt(file),
+                        sourceHash = await fileContentHash(`${src}${file}`),
+                        caption = files?.[id],
+                        transcript = caption != null ? transcripts[id] : null,
+                        inputHash = hashPayload({
+                            source: sourceHash,
+                            caption: transcript ? transcript.toJSON() : null,
+                            formats: exportFormats
+                        });
 
-                formatState[fileType] = await getCaptions(output, fileType);
+                    srcIds.add(id);
+                    hashes[file] = {inputHash, id};
+
+                    if (!entryMatches(manifest, `audio:${id}`, inputHash)) {
+                        list.push(file);
+                    }
+                }
             }
 
             const
-                jsonState = formatState.json,
+                jsonState = exportFormats.includes('json')
+                    ? {file: await getFileData(`${output}captions.json`, 'json').catch(() => null)}
+                    : null,
                 eventsJsonExisting = exportFormats.includes('json') ? await getJSON(`${output}events.json`) : null,
                 eventsFile = eventsJsonExisting ? await getFileData(`${output}events.json`, 'json') : null,
-                staleByFormat = exportFormats.reduce((obj, fileType) => {
-                    obj[fileType] = {...(formatState[fileType]?.captions ?? {})};
-                    return obj;
-                }, {}),
-                checkFormat = (fileType, id, caption) => {
-                    const
-                        state = formatState[fileType],
-                        file = state?.files?.[id],
-                        original = state?.captions?.[id],
-                        hash = file?.getHash();
-
-                    delete staleByFormat[fileType][id];
-
-                    if (hash) {
-                        const
-                            same = hash === this.transcripts[id].getHash();
-
-                        if (!same) {
-                            console.log(`Updating "${id}" (${fileType}).`);
-                        }
-
-                        return same;
-                    }
-
-                    const
-                        cap = (Array.isArray(caption) ? caption : [caption]).map((cap) => cap?.caption ?? cap ?? null).filter((cap) => cap !== null).join(' ').replaceAll(JOIN_CHARACTER, ' ').replaceAll(SEPARATE_CHARACTER, ' ');
-
-                    if (cap && cap !== original) {
-                        console.log(`Updating "${id}" (${fileType}).`);
-                    }
-
-                    return cap === '' || cap === original;
-                },
-                check = (id, caption) => {
-                    for (let i = 0; i < exportFormats.length; i++) {
-                        if (!checkFormat(exportFormats[i], id, caption)) {
-                            return false;
-                        }
-                    }
-
-                    return true;
-                },
-                saveEventsFile = async () => {
-                    if (!eventsFile) {
-                        return;
-                    }
-
-                    if (Object.keys(eventsFile.data ?? {}).length === 0) {
-                        await fs.rm(eventsFile.path, {force: true});
-                    } else {
-                        await eventsFile.save();
-                    }
-                },
                 mergeCaptions = async (newCaptions = false) => {
                     const
                         staleIds = new Set();
 
-                    exportFormats.forEach((fileType) => {
-                        Object.keys(staleByFormat[fileType] || {}).forEach((id) => staleIds.add(id));
-                    });
+                    if (jsonState?.file?.data) {
+                        Object.keys(jsonState.file.data).forEach((id) => {
+                            if (!id.endsWith('.events') && !srcIds.has(id)) {
+                                staleIds.add(id);
+                            }
+                        });
+                    }
+
+                    for (const ext of exportFormats) {
+                        if (ext === 'json') {
+                            continue;
+                        }
+                        for (const name of await readdirOrEmpty(output)) {
+                            if (name.endsWith(`.${ext}`) && !name.includes('.events.')) {
+                                const
+                                    id = stripExt(name);
+
+                                if (!srcIds.has(id)) {
+                                    staleIds.add(id);
+                                }
+                            }
+                        }
+                    }
 
                     for (const caption of staleIds) {
-                        const
-                            captionsFile = jsonState?.file;
-
-                        if (captionsFile) {
-                            captionsFile.removeKey(caption);
+                        if (jsonState?.file) {
+                            jsonState.file.removeKey(caption);
                             eventsFile?.removeKey(caption);
                         } else {
                             for (let i = 0; i < exportFormats.length; i++) {
@@ -164,39 +162,28 @@ const
 
                             updated.forEach((filename) => {
                                 const
-                                    id = filename.substring(0, filename.length - 4);
+                                    id = stripExt(filename);
 
                                 eventsFile?.removeKey(id);
                             });
 
                             if (eventsFile) {
                                 eventsFile.mergeData(newEvents);
-                                await saveEventsFile();
+                                if (Object.keys(eventsFile.data ?? {}).length === 0) {
+                                    await fs.rm(eventsFile.path, {force: true});
+                                } else {
+                                    await eventsFile.save();
+                                }
                             } else if (Object.keys(newEvents).length === 0) {
                                 await fs.rm(`${output}events.json`, {force: true});
                             }
-                        } else if (staleIds.size) {
-                            await saveEventsFile();
                         }
 
                         await jsonState.file.save();
                     }
 
                     return staleIds.size;
-                },
-                list = [];
-
-            for (const ext of AUDIO_SRC_EXTS) {
-                for (const file of (await readdirOrEmpty(src)).filter(filter.bind(null, ext))) {
-                    const
-                        id = stripExt(file),
-                        caption = files?.[id];
-
-                    if (!check(id, caption)) {
-                        list.push(file);
-                    }
-                }
-            }
+                };
 
             if (exportFormats.length === 1) {
                 config.format = exportFormats[0];
@@ -208,6 +195,10 @@ const
 
             this.differenceOnly = true;
             this.exportFormats = exportFormats;
+            this.manifest = manifest;
+            this.manifestPath = manifestPath;
+            this.inputHashes = hashes;
+            this.mergeCaptions = mergeCaptions;
 
             if (list.length === 0) {
                 if (await mergeCaptions()) {
@@ -219,7 +210,6 @@ const
 
             this.updateList = list;
             config.files = mapReduction(files, list);
-            this.mergeCaptions = mergeCaptions;
 
             for (let i = 0; i < exportFormats.length; i++) {
                 const
@@ -252,41 +242,40 @@ const
 
         async afterExport (...args) {
             const
-                {config, transcripts, updateList, exportFormats = [config.format || 'json']} = this,
-                {output} = config;
+                {updateList, inputHashes, fsPort, service, contents, config, manifestPath} = this,
+                list = updateList ?? [],
+                updates = {};
 
             if (this.mergeCaptions) {
                 await this.mergeCaptions(true);
             }
 
-            for (let i = 0; i < exportFormats.length; i++) {
+            for (const filename of list) {
                 const
-                    formatId = exportFormats[i];
+                    info = inputHashes?.[filename];
 
-                if (formatId === 'json') {
-                    continue;
-                }
-
-                for (let j = 0; j < updateList.length; j++) {
-                    const
-                        filename = updateList[j],
-                        id = stripExt(filename);
-
-                    // WebM hashes are stamped server-side (read-only client format).
-                    if (formatId === 'webm') {
-                        continue;
-                    }
-
-                    const
-                        file = await getFileData(`${output}${id}.${formatId}`, formatId);
-
-                    file.addHash(transcripts[id].getHash());
-                    await file.save();
+                if (info) {
+                    updates[`audio:${info.id}`] = {hash: info.inputHash, key: 'TranscriptionHash'};
                 }
             }
 
-            super.afterExport(...args)
+            if (Object.keys(updates).length) {
+                const
+                    pathForManifest = manifestPath ?? resolveManifestPath({service, config, contents}),
+                    next = mergeManifest(
+                        this.manifest ?? createManifest(service),
+                        updates,
+                        [],
+                        service
+                    );
+
+                await saveManifest(fsPort, pathForManifest, next);
+                this.manifest = next;
+                this.manifestPath = pathForManifest;
+            }
+
+            super.afterExport(...args);
         }
     };
 
-module.exports = Transcription;
+export default Transcription;

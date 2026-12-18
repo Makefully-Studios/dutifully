@@ -1,6 +1,7 @@
+import path from 'node:path';
+import Cheer from './Cheer.js';
+
 const
-    path = require('path'),
-    Cheer = require('./Cheer'),
     MATRIX_EXTS = new Set(['csv', 'tsv']),
     Translate = class Translate extends Cheer {
         async prepare (data) {
@@ -44,4 +45,4 @@ const
         }
     };
 
-module.exports = Translate;
+export default Translate;

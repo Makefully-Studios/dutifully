@@ -6,7 +6,7 @@ Client API for Cheerfully services. Cheerfully makes voice-over easy.
 npm install @makefully/dutifully
 ```
 
-Requires **Node.js 22+** (for `music-metadata` WebM reads).
+Requires **Node.js 22+** (for `music-metadata` WebM reads). Dutifully 2.0 is ESM-only: load the Node API with `import`.
 
 To use the API, you will need a root `./env-cheerfully.json` with Showfully Yap credentials and optional per-service auth defaults:
 
@@ -47,10 +47,9 @@ All services can be specified in `cheerfully.json` as described in the following
 Alternatively, services can be run from Node by including Dutifully as shown:
 
 ```javascript
-const
-    cheerfully = require('@makefully/dutifully');
+import cheerfully from '@makefully/dutifully';
 
-cheerfully({
+await cheerfully({
     service: 'polly'
 });
 ```
@@ -119,15 +118,15 @@ Example: job `{ "id": "heroes", "output": "./atlases/" }` under packfully → `.
 Add `.cheerfully/` to `.gitignore` when manifests are local cache only; commit them when CI should skip work without regenerating.
 
 - **Primary signal:** manifest entry hash matches the expected generation / input hash.
-- **Node (1.x compat):** if there is no manifest entry, Dutifully still falls back to reading embedded `GenerationHash` (ID3) or `CheerfullySharpHash` / `CheerfullyPackfullyHash` / `CheerfullyStackfullyHash` so existing trees keep skipping work. A matching manifest wins over a disagreeing embed. **Embed reads are deprecated** and will be removed in the next major version.
-- **Browser:** manifest only — never reads ID3/XMP embeds.
-- Cheerfully may still stamp embeds server-side for its own use; clients should not rely on that for skip decisions going forward. Node still writes embeds after image exports for compat until the next major.
+- **Node and browser:** manifests are the only client skip signal. Dutifully does not read or write ID3/XMP embeds.
+- Cheerfully may still stamp embeds server-side for its own use.
+- A 1.x tree that has embeds but no manifest may regenerate a full list on the first 2.0 job; later runs skip from the manifest.
 
 ### Browser (`@makefully/dutifully/browser`)
 
 Full Cheerfully client for the browser with the same service surface as Node `cheer` / `cheer.say`. You inject a virtual filesystem (Map, OPFS, IndexedDB wrapper, etc.); Dutifully does not pick storage for you. Requires CORS on your Cheerfully/Showfully origin for browser `fetch` + `Authorization: Bearer`.
 
-The `import` condition resolves to a prebuilt ESM bundle (`dist/browser.mjs`); `require('@makefully/dutifully/browser')` still loads the CJS source graph. Diffs are **manifest-only** (no ID3/XMP reads). Credentials come from the factory and/or each `cheer()` call — there is no `env-cheerfully.json` in the browser.
+`@makefully/dutifully/browser` is ESM source with named exports. Diffs are **manifest-only** (no ID3/XMP reads). Credentials come from the factory and/or each `cheer()` call — there is no `env-cheerfully.json` in the browser.
 
 ```javascript
 import {
@@ -186,8 +185,7 @@ Also exported: `createMemoryFs`, `createFflateZip`, `MANIFEST_FILENAME`, `DEFAUL
 Or programmatically:
 
 ```javascript
-const
-    cheerfully = require('@makefully/dutifully');
+import cheerfully from '@makefully/dutifully';
 
 await cheerfully.say('The build is complete');
 ```
@@ -297,7 +295,7 @@ Use `exports: ["texturepacker", "createjs"]` (or `format`) to choose one or more
 
 Spacing: `padding` is empty gap beyond `extrude`; `extrude` is edge-pixel bleed into that gap; `border` is margin from the atlas edge.
 
-Up-to-date atlas PNGs are skipped via an embedded `CheerfullyPackfullyHash` (source bytes + options). Descriptor files (json/css/atlas/xml) are not hash carriers.
+Up-to-date atlas PNGs are skipped from the job manifest (source bytes + options). Descriptor files (json/css/atlas/xml) are tracked with the same manifest when they are listed outputs.
 
 ### Classfully
 
@@ -352,7 +350,7 @@ This still-image service converts, compresses, resizes, center-crops (`extract`)
 }
 ```
 
-Unchanged outputs are skipped using embedded `CheerfullySharpHash` metadata (PNG tEXt / GIF comment / JPEG·WebP·TIFF·AVIF XMP). Per-service keys so Sharp and Packfully/Stackfully hashes do not clobber each other. Formats that cannot store metadata (e.g. `.ico`) are always reprocessed, with a console note.
+Unchanged outputs are skipped from the job manifest (`CheerfullySharpHash` input identity). Skip uses file existence plus the manifest hash, including `.ico` and other outputs that never stored embeds.
 
 ### Stackfully
 
@@ -398,7 +396,7 @@ Layer objects mix two concerns:
 }
 ```
 
-Unchanged composite outputs are skipped via embedded `CheerfullyStackfullyHash` (layer source bytes + recipe). Unsupported output types are always reprocessed with a console note.
+Unchanged composite outputs are skipped from the job manifest (layer source bytes + recipe).
 
 ### Polly
 

@@ -1,18 +1,19 @@
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import Transcript from '../src/classes/Transcript.js';
+import {describe, it} from 'node:test';
+import {pureSha256, sha256HexSync, sha256Hex} from '../src/helpers/sha256.js';
+import {hashPayload as nodeHashPayload, fileContentHash} from '../src/helpers/imageHash.js';
+import {hashPayload as browserHashPayload} from '../src/browser/hashPayload.js';
+import {hashBytesHex} from '../src/browser/hashBytes.js';
+import {mkTemp} from './helpers/fs.js';
+
 /**
  * Durable hash identity — same expected results on 1.x and 2.0.
  */
 const
-    {describe, it} = require('node:test'),
-    assert = require('node:assert/strict'),
-    crypto = require('crypto'),
-    fs = require('fs').promises,
-    path = require('path'),
-    {pureSha256, sha256HexSync, sha256Hex} = require('../src/helpers/sha256.js'),
-    Transcript = require('../src/classes/Transcript.js'),
-    {hashPayload: nodeHashPayload, fileContentHash} = require('../src/helpers/imageHash.js'),
-    {hashPayload: browserHashPayload} = require('../src/browser/hashPayload.js'),
-    {hashBytesHex} = require('../src/browser/hashBytes.js'),
-    {mkTemp} = require('./helpers/fs.js'),
     GOLDEN_X = '2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881';
 
 describe('hash identity', () => {

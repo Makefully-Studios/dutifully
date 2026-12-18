@@ -1,6 +1,6 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const {applyServiceAuth, normalizeContentsAuth} = require('../src/helpers/applyServiceAuth.js');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {applyServiceAuth, normalizeContentsAuth} from '../src/helpers/applyServiceAuth.js';
 
 test('normalizeContentsAuth maps elevenLabsApiKey', () => {
     const auth = normalizeContentsAuth({elevenLabsApiKey: 'k1'});

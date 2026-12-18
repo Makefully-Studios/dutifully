@@ -1,25 +1,31 @@
+import {applyServiceAuth} from '../../helpers/applyServiceAuth.js';
+import {loadManifest, saveManifest, mergeManifest, createManifest, resolveManifestPath} from '../../helpers/manifest.js';
+import {resolveJobExports} from '../../helpers/jobExports.js';
+import {runYap} from '../../yap/fetchYap.js';
+import {packDirectory, packFiles, listAllFiles} from '../packVfs.js';
+import {pathJoin, leafName} from '../paths.js';
+import {hashFile} from '../hashBytes.js';
+import {hashPayload} from '../hashPayload.js';
+import {predictSharpOutputs} from '../predictSharp.js';
+import {assessImageOutputsManifest} from '../imageDiff.js';
+import {writeResults} from '../writeResults.js';
+
 /**
  * Browser sharp / packfully / stackfully — manifest-only diffs + VFS uploads.
  */
 
 const
-    {applyServiceAuth} = require('../../helpers/applyServiceAuth'),
-    {
-        loadManifest,
-        saveManifest,
-        mergeManifest,
-        createManifest,
-        resolveManifestPath
-    } = require('../../helpers/manifest'),
-    {resolveJobExports} = require('../../helpers/jobExports'),
-    {runYap} = require('../../yap/fetchYap'),
-    {packDirectory, packFiles, listAllFiles} = require('../packVfs'),
-    {pathJoin, leafName} = require('../paths'),
-    {hashFile} = require('../hashBytes'),
-    {hashPayload} = require('../hashPayload'),
-    {predictSharpOutputs} = require('../predictSharp'),
-    {assessImageOutputsManifest} = require('../imageDiff'),
-    {writeResults} = require('../writeResults'),
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     manifestUpdatesFor = (files, inputHash, hashKey) => {
         const
             updates = {};
@@ -435,7 +441,7 @@ const
         };
     };
 
-module.exports = {
+export {
     runSharpJob,
     runPackfullyJob,
     runStackfullyJob

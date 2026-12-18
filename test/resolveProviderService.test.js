@@ -1,12 +1,9 @@
+import assert from 'node:assert';
+import {isUmbrella, resolveProviderService} from '../src/helpers/resolveProviderService.js';
+
 /**
  * resolveProviderService — run with: npm test
  */
-const
-    assert = require('assert'),
-    {
-        isUmbrella,
-        resolveProviderService
-    } = require('../src/helpers/resolveProviderService.js');
 
 assert.strictEqual(isUmbrella('translate'), true);
 assert.strictEqual(isUmbrella('lipsync'), true);

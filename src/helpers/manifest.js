@@ -195,7 +195,7 @@ const
         await fsPort.writeText(filePath, serializeManifest(manifest));
     };
 
-module.exports = {
+export {
     DEFAULT_MANIFEST_DIR,
     MANIFEST_FILENAME,
     MANIFEST_VERSION,

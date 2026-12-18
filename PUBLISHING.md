@@ -10,7 +10,7 @@ This package uses [npm trusted publishing](https://docs.npmjs.com/trusted-publis
 
 The [publish workflow](.github/workflows/publish.yml) runs when `package.json` or `package-lock.json` changes on `main`. It publishes automatically when the version is higher than what is already on npm.
 
-`npm test` / `prepublishOnly` run `npm run build` to emit the ESM browser bundle (`dist/browser.mjs`) consumed by the `./browser` `import` export. `dist/` is gitignored and produced on CI before publish.
+`npm test` runs the offline suite. The `./browser` export loads ESM source at `src/browser.js`; publish no longer builds `dist/browser.mjs`.
 
 ### Manual publish
 

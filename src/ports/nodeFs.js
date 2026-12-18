@@ -1,10 +1,11 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
 /**
  * Node fs port used by manifest helpers (path-keyed text/bytes I/O).
  */
 
 const
-    fs = require('fs').promises,
-    path = require('path'),
     createNodeFs = () => ({
         async readText (filePath) {
             return fs.readFile(filePath, 'utf8');
@@ -44,6 +45,6 @@ const
         }
     });
 
-module.exports = {
+export {
     createNodeFs
 };

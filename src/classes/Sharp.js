@@ -1,24 +1,12 @@
+import path from 'node:path';
+import Cheer from './Cheer.js';
+import {HASH_KEYS, hashPayload, fileContentHash, listImageFiles, predictSharpOutputs} from '../helpers/imageHash.js';
+import {assessImageOutputs, manifestUpdatesFor} from '../helpers/imageDiff.js';
+import {loadManifest, saveManifest, mergeManifest, createManifest, resolveManifestPath} from '../helpers/manifest.js';
+import {createNodeFs} from '../ports/nodeFs.js';
+import {ensureDir} from '../helpers/dirs.js';
+
 const
-    path = require('path'),
-    Cheer = require('./Cheer'),
-    {
-        HASH_KEYS,
-        hashPayload,
-        fileContentHash,
-        writeImageHashes,
-        listImageFiles,
-        predictSharpOutputs
-    } = require('../helpers/imageHash'),
-    {assessImageOutputs, manifestUpdatesFor} = require('../helpers/imageDiff'),
-    {
-        loadManifest,
-        saveManifest,
-        mergeManifest,
-        createManifest,
-        resolveManifestPath
-    } = require('../helpers/manifest'),
-    {createNodeFs} = require('../ports/nodeFs'),
-    {ensureDir} = require('../helpers/dirs'),
     HASH_KEY = HASH_KEYS.sharp,
     RESIZE_KEYS = ['width', 'height', 'fit', 'withoutEnlargement', 'position', 'background', 'kernel'],
     normalizeOptions = (opts = {}) => {
@@ -51,13 +39,13 @@ const
     Sharp = class Sharp extends Cheer {
         constructor (data) {
             super(data);
-            this.diffMode = data.diffMode ?? data.contents?.diffMode ?? 'dual';
+            this.diffMode = data.diffMode ?? data.contents?.diffMode ?? 'manifest';
             this.fsPort = data.fsPort ?? createNodeFs();
         }
 
         async checkDifference () {
             const
-                {config, diffMode, fsPort, contents, service} = this,
+                {config, fsPort, contents, service} = this,
                 {src, output, options = {}, files: fileOptions = {}} = config;
 
             if (!src || !output) {
@@ -88,7 +76,6 @@ const
                     }),
                     expected = predictSharpOutputs(name, merged),
                     {current, missing} = await assessImageOutputs({
-                        mode: diffMode,
                         outputDir: output,
                         expectedOutputs: expected,
                         inputHash,
@@ -162,12 +149,6 @@ const
                 if (!inputHash || !expected.length) {
                     continue;
                 }
-                await writeImageHashes({
-                    outputDir: output,
-                    files: expected,
-                    inputHash,
-                    hashKey: HASH_KEY
-                });
                 Object.assign(updates, manifestUpdatesFor(expected, inputHash, HASH_KEY));
             }
 
@@ -190,4 +171,4 @@ const
         }
     };
 
-module.exports = Sharp;
+export default Sharp;

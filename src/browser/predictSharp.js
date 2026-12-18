@@ -73,7 +73,7 @@ const
         return [...new Set(names)];
     };
 
-module.exports = {
+export {
     predictSharpOutputs,
     extOf
 };

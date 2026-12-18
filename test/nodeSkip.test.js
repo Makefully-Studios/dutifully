@@ -1,23 +1,23 @@
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import ElevenLabs from '../src/classes/ElevenLabs.js';
+import Sharp from '../src/classes/Sharp.js';
+import Packfully from '../src/classes/Packfully.js';
+import Stackfully from '../src/classes/Stackfully.js';
+import LipSync from '../src/classes/LipSync.js';
+import Transcription from '../src/classes/Transcription.js';
+import Transcript from '../src/classes/Transcript.js';
+import {describe, it, before, after} from 'node:test';
+import {hashPayload, fileContentHash, predictSharpOutputs, listImageFiles} from '../src/helpers/imageHash.js';
+import {resolveManifestPath, saveManifest, createManifest, mergeManifest} from '../src/helpers/manifest.js';
+import {createNodeFs} from '../src/ports/nodeFs.js';
+import {mkTemp, slashDir, writeMp3} from './helpers/fs.js';
+
 /**
- * Durable Node skip checks — manifests / caption text / mouthCues.
+ * Durable Node skip checks — manifests.
  * Same expected skip vs dirty results on 1.x and 2.0.
  */
-const
-    {describe, it, before, after} = require('node:test'),
-    assert = require('node:assert/strict'),
-    fs = require('fs').promises,
-    path = require('path'),
-    ElevenLabs = require('../src/classes/ElevenLabs.js'),
-    Sharp = require('../src/classes/Sharp.js'),
-    Packfully = require('../src/classes/Packfully.js'),
-    Stackfully = require('../src/classes/Stackfully.js'),
-    LipSync = require('../src/classes/LipSync.js'),
-    Transcription = require('../src/classes/Transcription.js'),
-    Transcript = require('../src/classes/Transcript.js'),
-    {hashPayload, fileContentHash, predictSharpOutputs, listImageFiles} = require('../src/helpers/imageHash.js'),
-    {resolveManifestPath, saveManifest, createManifest, mergeManifest} = require('../src/helpers/manifest.js'),
-    {createNodeFs} = require('../src/ports/nodeFs.js'),
-    {mkTemp, slashDir, writeMp3} = require('./helpers/fs.js');
 
 describe('node skip checks', () => {
     let
@@ -29,11 +29,11 @@ describe('node skip checks', () => {
         spriteSrc = path.join(tmp, 'sprites');
         await fs.mkdir(spriteSrc, {recursive: true});
         await fs.copyFile(
-            path.join(__dirname, '../example/sprites/red.png'),
+            path.join(import.meta.dirname, '../example/sprites/red.png'),
             path.join(spriteSrc, 'red.png')
         );
         await fs.copyFile(
-            path.join(__dirname, '../example/sprites/blue.png'),
+            path.join(import.meta.dirname, '../example/sprites/blue.png'),
             path.join(spriteSrc, 'blue.png')
         );
     });
@@ -272,7 +272,7 @@ describe('node skip checks', () => {
         );
     });
 
-    it('skips LipSync json export when mouthCues.json already has the id', async () => {
+    it('skips LipSync json export when the manifest matches the source audio', async () => {
         const
             src = slashDir(path.join(tmp, 'lipsync-src')),
             output = slashDir(path.join(tmp, 'lipsync-out')),
@@ -280,9 +280,53 @@ describe('node skip checks', () => {
                 src,
                 output,
                 files: {line1: 'Hello'},
-                exports: ['json']
+                exports: ['json'],
+                manifestDir: path.join(tmp, 'manifests-lip-skip')
             },
             contents = {id: 'skip-lip', service: 'rhubarb'};
+
+        await fs.mkdir(src, {recursive: true});
+        await fs.mkdir(output, {recursive: true});
+        await writeMp3(path.join(src, 'line1.mp3'));
+        await fs.writeFile(path.join(output, 'mouthCues.json'), JSON.stringify({
+            line1: {mouthCues: []}
+        }));
+        await saveManifest(
+            createNodeFs(),
+            resolveManifestPath({service: 'rhubarb', config, contents}),
+            mergeManifest(createManifest('rhubarb'), {
+                'lipsync:line1': {
+                    hash: hashPayload({
+                        source: await fileContentHash(path.join(src, 'line1.mp3')),
+                        formats: ['json'],
+                        service: 'rhubarb'
+                    }),
+                    key: 'LipSyncHash'
+                }
+            }, [], 'rhubarb')
+        );
+
+        const
+            handler = new LipSync({config, contents});
+
+        await assert.rejects(
+            () => handler.prepare({...contents, ...config}),
+            /Lip-sync already up to date/
+        );
+    });
+
+    it('marks LipSync dirty when the manifest is missing', async () => {
+        const
+            src = slashDir(path.join(tmp, 'lipsync-src-dirty')),
+            output = slashDir(path.join(tmp, 'lipsync-out-dirty')),
+            config = {
+                src,
+                output,
+                files: {line1: 'Hello'},
+                exports: ['json'],
+                manifestDir: path.join(tmp, 'manifests-lip-dirty')
+            },
+            contents = {id: 'dirty-lip', service: 'rhubarb'};
 
         await fs.mkdir(src, {recursive: true});
         await fs.mkdir(output, {recursive: true});
@@ -294,45 +338,22 @@ describe('node skip checks', () => {
         const
             handler = new LipSync({config, contents});
 
-        await assert.rejects(
-            () => handler.prepare({...contents, ...config}),
-            /Lip-sync already up to date/
-        );
-    });
-
-    it('marks LipSync dirty when mouthCues.json is missing the id', async () => {
-        const
-            src = slashDir(path.join(tmp, 'lipsync-src-dirty')),
-            output = slashDir(path.join(tmp, 'lipsync-out-dirty')),
-            config = {
-                src,
-                output,
-                files: {line1: 'Hello'},
-                exports: ['json']
-            },
-            contents = {id: 'dirty-lip', service: 'rhubarb'};
-
-        await fs.mkdir(src, {recursive: true});
-        await fs.mkdir(output, {recursive: true});
-        await writeMp3(path.join(src, 'line1.mp3'));
-        await fs.writeFile(path.join(output, 'mouthCues.json'), JSON.stringify({}));
-
-        const
-            handler = new LipSync({config, contents});
-
         await handler.prepare({...contents, ...config});
         assert.deepEqual(handler.updateList, ['line1.mp3']);
     });
 
-    it('skips Transcription json when captions.json text matches the script', async () => {
+    it('skips Transcription json when the manifest matches the source audio', async () => {
         const
             src = slashDir(path.join(tmp, 'cap-src')),
             output = slashDir(path.join(tmp, 'cap-out')),
+            transcript = new Transcript('Hello captions', {voice: 'voice1'}),
             config = {
                 src,
                 output,
                 files: {line1: 'Hello captions'},
-                format: 'json'
+                voice: 'voice1',
+                format: 'json',
+                manifestDir: path.join(tmp, 'manifests-cap-skip')
             },
             contents = {id: 'skip-cap', service: 'transcription'};
 
@@ -342,6 +363,20 @@ describe('node skip checks', () => {
         await fs.writeFile(path.join(output, 'captions.json'), JSON.stringify({
             line1: [{content: 'Hello captions'}]
         }));
+        await saveManifest(
+            createNodeFs(),
+            resolveManifestPath({service: 'transcription', config, contents}),
+            mergeManifest(createManifest('transcription'), {
+                'audio:line1': {
+                    hash: hashPayload({
+                        source: await fileContentHash(path.join(src, 'line1.mp3')),
+                        caption: transcript.toJSON(),
+                        formats: ['json']
+                    }),
+                    key: 'TranscriptionHash'
+                }
+            }, [], 'transcription')
+        );
 
         const
             handler = new Transcription({config, contents});
@@ -352,7 +387,7 @@ describe('node skip checks', () => {
         );
     });
 
-    it('marks Transcription dirty when captions.json text differs', async () => {
+    it('marks Transcription dirty when the manifest is missing', async () => {
         const
             src = slashDir(path.join(tmp, 'cap-src-dirty')),
             output = slashDir(path.join(tmp, 'cap-out-dirty')),
@@ -360,7 +395,9 @@ describe('node skip checks', () => {
                 src,
                 output,
                 files: {line1: 'Hello captions'},
-                format: 'json'
+                voice: 'voice1',
+                format: 'json',
+                manifestDir: path.join(tmp, 'manifests-cap-dirty')
             },
             contents = {id: 'dirty-cap', service: 'transcription'};
 
@@ -368,7 +405,7 @@ describe('node skip checks', () => {
         await fs.mkdir(output, {recursive: true});
         await writeMp3(path.join(src, 'line1.mp3'));
         await fs.writeFile(path.join(output, 'captions.json'), JSON.stringify({
-            line1: [{content: 'Old captions'}]
+            line1: [{content: 'Hello captions'}]
         }));
 
         const

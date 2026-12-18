@@ -1,25 +1,19 @@
+import Transcript from '../../classes/Transcript.js';
+import {applyServiceAuth} from '../../helpers/applyServiceAuth.js';
+import {resolveJobExports} from '../../helpers/jobExports.js';
+import {loadManifest, saveManifest, mergeManifest, createManifest, resolveManifestPath, entryMatches} from '../../helpers/manifest.js';
+import {runYap} from '../../yap/fetchYap.js';
+import {packFiles, listAllFiles} from '../packVfs.js';
+import {pathJoin, leafName} from '../paths.js';
+import {hashFile} from '../hashBytes.js';
+import {hashPayload} from '../hashPayload.js';
+import {writeResults} from '../writeResults.js';
+
 /**
  * Browser transcription + lipsync — selective audio upload, manifest-only diffs.
  */
 
 const
-    Transcript = require('../../classes/Transcript'),
-    {applyServiceAuth} = require('../../helpers/applyServiceAuth'),
-    {resolveJobExports} = require('../../helpers/jobExports'),
-    {
-        loadManifest,
-        saveManifest,
-        mergeManifest,
-        createManifest,
-        resolveManifestPath,
-        entryMatches
-    } = require('../../helpers/manifest'),
-    {runYap} = require('../../yap/fetchYap'),
-    {packFiles, listAllFiles} = require('../packVfs'),
-    {pathJoin, leafName} = require('../paths'),
-    {hashFile} = require('../hashBytes'),
-    {hashPayload} = require('../hashPayload'),
-    {writeResults} = require('../writeResults'),
     AUDIO_EXTS = new Set(['mp3', 'webm', 'weba']),
     isAudio = (name) => AUDIO_EXTS.has(leafName(name).split('.').pop()?.toLowerCase()),
     listAudio = async (fsPort, src) => (await listAllFiles(fsPort, src)).filter(isAudio),
@@ -223,7 +217,7 @@ const
         };
     };
 
-module.exports = {
+export {
     runTranscriptionJob,
     runLipSyncJob
 };

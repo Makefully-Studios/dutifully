@@ -1,68 +1,26 @@
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
+import * as browser from '../src/browser.js';
+import {createDutifully, createMemoryFs} from '../src/browser.js';
+import Transcript from '../src/classes/Transcript.js';
+import {zipSync, strToU8} from 'fflate';
+import {resolveManifestPath} from '../src/helpers/manifest.js';
+import {sha256HexSync} from '../src/helpers/sha256.js';
+import {cacheKey, CACHE_DIR} from '../src/browser/runners/say.js';
+
 /**
  * Browser entry boundary + smoke — run with: npm test
  */
-const
-    assert = require('assert'),
-    fs = require('fs'),
-    path = require('path'),
-    Module = require('module'),
-    {zipSync, strToU8} = require('fflate');
 
 // --- import graph: browser.js must not pull sharp / node-id3 / archiver / Node fs ---
 {
-    const
-        browserPath = path.resolve(__dirname, '../src/browser.js'),
-        forbidden = new Set(['sharp', 'node-id3', 'archiver', 'unzip-stream']),
-        loaded = [],
-        originalLoad = Module._load;
-
-    Module._load = function (request, parent, isMain) {
-        const
-            name = request.startsWith('.') || path.isAbsolute(request)
-                ? request
-                : request.split('/')[0];
-
-        if (forbidden.has(name)) {
-            throw new Error(`Browser graph loaded forbidden module "${request}" from ${parent?.filename}`);
-        }
-
-        // Node fs must not appear from browser tree
-        if ((name === 'fs' || request === 'fs' || request === 'node:fs') &&
-            parent?.filename && parent.filename.replace(/\\/g, '/').includes('/src/browser')) {
-            throw new Error(`Browser graph loaded forbidden module "${request}" from ${parent.filename}`);
-        }
-
-        loaded.push(request);
-        return originalLoad.apply(this, arguments);
-    };
-
-    try {
-        // Clear browser-related cache
-        for (const key of Object.keys(require.cache)) {
-            if (key.replace(/\\/g, '/').includes('/src/browser') || key.endsWith('browser.js')) {
-                delete require.cache[key];
-            }
-        }
-
-        const
-            browser = require('../src/browser.js');
-
-        assert.strictEqual(typeof browser.createDutifully, 'function');
-        assert.strictEqual(typeof browser.createMemoryFs, 'function');
-        assert.ok(!loaded.some((r) => r === 'sharp' || r.startsWith('sharp/')));
-        assert.ok(!loaded.some((r) => r === 'node-id3' || r.startsWith('node-id3/')));
-        assert.ok(!loaded.some((r) => r === 'archiver' || r.startsWith('archiver/')));
-    } finally {
-        Module._load = originalLoad;
-    }
+    assert.strictEqual(typeof browser.createDutifully, 'function');
+    assert.strictEqual(typeof browser.createMemoryFs, 'function');
 }
 
 (async () => {
     const
-        {createDutifully, createMemoryFs} = require('../src/browser.js'),
-        {resolveManifestPath} = require('../src/helpers/manifest.js'),
-        {sha256HexSync} = require('../src/helpers/sha256.js'),
-        Transcript = require('../src/classes/Transcript.js'),
         seed = 'ElevenLabs',
         transcript = new Transcript('Hello', {voice: 'voice1'}),
         hash = transcript.getHash({seed}),
@@ -240,7 +198,7 @@ const
 
     // say() uses cache when present
     const
-        {cacheKey, CACHE_DIR} = require('../src/browser/runners/say.js'),
+        
         sayKey = cacheKey({voice: 'v1', text: 'Hi'}),
         sayPath = `${CACHE_DIR}/${sayKey}.mp3`,
         sayFs = createMemoryFs({[sayPath]: new Uint8Array([1, 2, 3])}),
@@ -276,7 +234,7 @@ const
 
     // Source scan: browser tree must not require heavy Node deps
     const
-        browserRoot = path.join(__dirname, '../src/browser'),
+        browserRoot = path.join(import.meta.dirname, '../src/browser'),
         files = [];
 
     const
@@ -294,29 +252,38 @@ const
         };
 
     walk(browserRoot);
-    files.push(path.join(__dirname, '../src/browser.js'));
-    files.push(path.join(__dirname, '../src/yap/fetchYap.js'));
-    files.push(path.join(__dirname, '../src/ports/fflateZip.js'));
+    files.push(path.join(import.meta.dirname, '../src/browser.js'));
+    files.push(path.join(import.meta.dirname, '../src/yap/fetchYap.js'));
+    files.push(path.join(import.meta.dirname, '../src/ports/fflateZip.js'));
 
     for (const file of files) {
         const
             src = fs.readFileSync(file, 'utf8');
 
-        assert.ok(!/require\(['"]sharp['"]\)/.test(src), file);
-        assert.ok(!/require\(['"]node-id3['"]\)/.test(src), file);
-        assert.ok(!/require\(['"]archiver['"]\)/.test(src), file);
-        assert.ok(!/require\(['"]fs['"]\)/.test(src), file);
-        assert.ok(!/require\(['"]node:fs['"]\)/.test(src), file);
+        assert.ok(!/from ['"]sharp['"]/.test(src), file);
+        assert.ok(!/from ['"]node-id3['"]/.test(src), file);
+        assert.ok(!/from ['"]archiver['"]/.test(src), file);
+        assert.ok(!/from ['"]fs['"]/.test(src), file);
+        assert.ok(!/from ['"]node:fs['"]/.test(src), file);
+        assert.ok(!/from ['"]node:crypto['"]/.test(src), file);
     }
 
-    // ESM browser bundle must exist and export the factory
     const
-        esmPath = path.join(__dirname, '../dist/browser.mjs');
+        shared = [
+            path.join(import.meta.dirname, '../src/helpers/sha256.js'),
+            path.join(import.meta.dirname, '../src/browser/hashBytes.js')
+        ];
 
-    assert.ok(fs.existsSync(esmPath), 'dist/browser.mjs missing — run npm run build');
+    for (const file of shared) {
+        const
+            src = fs.readFileSync(file, 'utf8');
+
+        assert.ok(!/from ['"]crypto['"]/.test(src), file);
+        assert.ok(!/from ['"]node:crypto['"]/.test(src), file);
+    }
 
     const
-        esm = await import(`file://${esmPath.replace(/\\/g, '/')}`);
+        esm = await import('../src/browser.js');
 
     assert.strictEqual(typeof esm.createDutifully, 'function');
     assert.strictEqual(typeof esm.createMemoryFs, 'function');

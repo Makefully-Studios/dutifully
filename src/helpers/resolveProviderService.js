@@ -79,7 +79,7 @@ const
         };
     };
 
-module.exports = {
+export {
     UMBRELLAS,
     isUmbrella,
     resolveProviderService

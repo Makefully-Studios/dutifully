@@ -106,6 +106,6 @@ const
         };
     };
 
-module.exports = {
+export {
     createMemoryFs
 };

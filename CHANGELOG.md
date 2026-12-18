@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 2.0.0
+
+### Changed
+
+- Package is ESM-only (`"type": "module"`). The public Node API is `import`, and CommonJS `require()` is no longer supported.
+- `@makefully/dutifully/browser` loads ESM source (`src/browser.js`) with named exports. The CJS browser bundle (`dist/browser.mjs`) is gone.
+- Node skip checks are manifest-only for voice-over, images, transcription, and lipsync. Client embed reads and writes are removed.
+- Dropped `sharp`, `node-id3`, and PNG embed helpers. Cheerfully may still stamp media server-side.
+
+### Notes
+
+- A 1.x tree that has embeds but no manifest may rerun a full list once; later jobs skip from `.cheerfully/manifests/`.
+
 ## 1.29.1
 
 ### Added

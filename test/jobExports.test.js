@@ -1,9 +1,9 @@
+import assert from 'node:assert';
+import {resolveJobExports} from '../src/helpers/jobExports.js';
+
 /**
  * jobExports — run with: npm test
  */
-const
-    assert = require('assert'),
-    {resolveJobExports} = require('../src/helpers/jobExports.js');
 
 assert.deepStrictEqual(
     resolveJobExports({}, 'rhubarb', {defaultFormats: ['json']}),

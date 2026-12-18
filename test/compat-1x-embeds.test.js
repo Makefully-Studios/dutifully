@@ -1,22 +1,18 @@
 /**
- * 1.x-only embed compatibility. Expected to change at 2.0.
+ * 2.0 embed retirement. Legacy embeds without a manifest no longer skip.
  */
-const
-    {describe, it, before, after} = require('node:test'),
-    assert = require('node:assert/strict'),
-    fs = require('fs').promises,
-    path = require('path'),
-    sharp = require('sharp'),
-    ElevenLabs = require('../src/classes/ElevenLabs.js'),
-    Sharp = require('../src/classes/Sharp.js'),
-    LipSync = require('../src/classes/LipSync.js'),
-    Transcription = require('../src/classes/Transcription.js'),
-    Transcript = require('../src/classes/Transcript.js'),
-    getImageFile = require('../src/helpers/getImageFile.js'),
-    {HASH_KEYS, writeImageHashes, hashPayload, fileContentHash, predictSharpOutputs} = require('../src/helpers/imageHash.js'),
-    {mkTemp, slashDir, writeMp3} = require('./helpers/fs.js');
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import ElevenLabs from '../src/classes/ElevenLabs.js';
+import Sharp from '../src/classes/Sharp.js';
+import LipSync from '../src/classes/LipSync.js';
+import Transcription from '../src/classes/Transcription.js';
+import {describe, it, before, after} from 'node:test';
+import {hashPayload, fileContentHash, predictSharpOutputs} from '../src/helpers/imageHash.js';
+import {mkTemp, slashDir, writeMp3} from './helpers/fs.js';
 
-describe('1.x embed compatibility', () => {
+describe('2.0 embed retirement', () => {
     let
         tmp;
 
@@ -30,10 +26,9 @@ describe('1.x embed compatibility', () => {
         }
     });
 
-    it('VO dual: matching GenerationHash skips when no manifest exists', async () => {
+    it('VO: existing mp3 without a manifest is dirty', async () => {
         const
             output = slashDir(path.join(tmp, 'vo-embed-match')),
-            hash = new Transcript('Hello', {voice: 'voice1'}).getHash({seed: 'ElevenLabs'}),
             config = {
                 files: {line1: 'Hello'},
                 voice: 'voice1',
@@ -42,55 +37,7 @@ describe('1.x embed compatibility', () => {
             },
             contents = {id: 'embed-vo', service: 'elevenlabs'};
 
-        await writeMp3(path.join(output, 'line1.mp3'), {
-            userDefinedText: [{description: 'GenerationHash', value: hash}]
-        });
-
-        const
-            handler = new ElevenLabs({config, contents});
-
-        await assert.rejects(
-            () => handler.prepare({...contents, ...config}),
-            /All voice-over files already exist/
-        );
-    });
-
-    it('VO dual: missing embed keeps the existing mp3', async () => {
-        const
-            output = slashDir(path.join(tmp, 'vo-embed-missing')),
-            config = {
-                files: {line1: 'Hello'},
-                voice: 'voice1',
-                output,
-                manifestDir: path.join(tmp, 'manifests-vo-embed-missing')
-            },
-            contents = {id: 'embed-vo-keep', service: 'elevenlabs'};
-
         await writeMp3(path.join(output, 'line1.mp3'));
-
-        const
-            handler = new ElevenLabs({config, contents});
-
-        await assert.rejects(
-            () => handler.prepare({...contents, ...config}),
-            /All voice-over files already exist/
-        );
-    });
-
-    it('VO dual: mismatched GenerationHash regenerates', async () => {
-        const
-            output = slashDir(path.join(tmp, 'vo-embed-bad')),
-            config = {
-                files: {line1: 'Hello'},
-                voice: 'voice1',
-                output,
-                manifestDir: path.join(tmp, 'manifests-vo-embed-bad')
-            },
-            contents = {id: 'embed-vo-bad', service: 'elevenlabs'};
-
-        await writeMp3(path.join(output, 'line1.mp3'), {
-            userDefinedText: [{description: 'GenerationHash', value: 'other'}]
-        });
 
         const
             handler = new ElevenLabs({config, contents});
@@ -99,7 +46,7 @@ describe('1.x embed compatibility', () => {
         assert.deepEqual(handler.updateList, ['line1.mp3']);
     });
 
-    it('image dual: matching embed skips when no manifest exists', async () => {
+    it('image: existing output without a manifest is dirty', async () => {
         const
             src = path.join(tmp, 'img-src'),
             output = slashDir(path.join(tmp, 'img-out-match')),
@@ -114,46 +61,7 @@ describe('1.x embed compatibility', () => {
 
         await fs.mkdir(src, {recursive: true});
         await fs.mkdir(output, {recursive: true});
-        await fs.copyFile(path.join(__dirname, '../example/sprites/red.png'), path.join(src, 'red.png'));
-        await fs.copyFile(path.join(src, 'red.png'), path.join(output, 'red.png'));
-
-        const
-            inputHash = hashPayload({
-                source: await fileContentHash(path.join(src, 'red.png')),
-                options
-            });
-
-        await writeImageHashes({
-            outputDir: output,
-            files: predictSharpOutputs('red.png', options),
-            inputHash,
-            hashKey: HASH_KEYS.sharp
-        });
-
-        const
-            handler = new Sharp({config, contents});
-
-        await assert.rejects(
-            () => handler.prepare({...contents, ...config}),
-            /All sharp outputs already up to date/
-        );
-    });
-
-    it('image dual: missing embed is dirty', async () => {
-        const
-            src = path.join(tmp, 'img-src-dirty'),
-            output = slashDir(path.join(tmp, 'img-out-dirty')),
-            config = {
-                src,
-                output,
-                options: {format: 'png'},
-                manifestDir: path.join(tmp, 'manifests-img-dirty')
-            },
-            contents = {id: 'embed-img-dirty', service: 'sharp'};
-
-        await fs.mkdir(src, {recursive: true});
-        await fs.mkdir(output, {recursive: true});
-        await fs.copyFile(path.join(__dirname, '../example/sprites/red.png'), path.join(src, 'red.png'));
+        await fs.copyFile(path.join(import.meta.dirname, '../example/sprites/red.png'), path.join(src, 'red.png'));
         await fs.copyFile(path.join(src, 'red.png'), path.join(output, 'red.png'));
 
         const
@@ -161,55 +69,17 @@ describe('1.x embed compatibility', () => {
 
         await handler.prepare({...contents, ...config});
         assert.deepEqual(handler.updateList, ['red.png']);
+        assert.ok(predictSharpOutputs('red.png', options).includes('red.png'));
+        assert.ok(hashPayload({
+            source: await fileContentHash(path.join(src, 'red.png')),
+            options
+        }));
     });
 
-    it('round-trips client embed writes for png/jpeg/gif/webp', async () => {
-        const
-            make = async (name, format) => {
-                const
-                    file = path.join(tmp, name),
-                    pipeline = sharp({
-                        create: {
-                            width: 8,
-                            height: 8,
-                            channels: 3,
-                            background: {r: 9, g: 8, b: 7}
-                        }
-                    });
-
-                if (format === 'jpg') {
-                    await pipeline.jpeg().toFile(file);
-                } else if (format === 'gif') {
-                    await pipeline.gif().toFile(file);
-                } else if (format === 'webp') {
-                    await pipeline.webp().toFile(file);
-                } else {
-                    await pipeline.png().toFile(file);
-                }
-
-                return file;
-            };
-
-        for (const [name, format] of [['a.png', 'png'], ['a.jpg', 'jpg'], ['a.gif', 'gif'], ['a.webp', 'webp']]) {
-            const
-                file = await make(name, format),
-                img = await getImageFile(file);
-
-            img.addHash('embed-1', {hashKey: HASH_KEYS.sharp});
-            await img.save();
-
-            const
-                again = await getImageFile(file);
-
-            assert.equal(again.getHash({hashKey: HASH_KEYS.sharp}), 'embed-1');
-        }
-    });
-
-    it('Transcription mp3 uses CaptionHash as the 1.x skip signal', async () => {
+    it('Transcription mp3 CaptionHash is not a skip signal', async () => {
         const
             src = slashDir(path.join(tmp, 'cap-mp3-src')),
             output = slashDir(path.join(tmp, 'cap-mp3-out')),
-            hash = new Transcript('Hello captions', {voice: 'voice1'}).getHash(),
             config = {
                 src,
                 output,
@@ -220,22 +90,18 @@ describe('1.x embed compatibility', () => {
             contents = {id: 'embed-cap', service: 'transcription'};
 
         await fs.mkdir(src, {recursive: true});
+        await fs.mkdir(output, {recursive: true});
         await writeMp3(path.join(src, 'line1.mp3'));
-        await writeMp3(path.join(output, 'line1.mp3'), {
-            userDefinedText: [{description: 'CaptionHash', value: hash}],
-            unsynchronisedLyrics: {language: 'eng', text: 'Hello captions'}
-        });
+        await writeMp3(path.join(output, 'line1.mp3'));
 
         const
             handler = new Transcription({config, contents});
 
-        await assert.rejects(
-            () => handler.prepare({...contents, ...config}),
-            /Captions already up to date/
-        );
+        await handler.prepare({...contents, ...config});
+        assert.deepEqual(handler.updateList, ['line1.mp3']);
     });
 
-    it('LipSync mp3 export skips when SYLT shortText is lipsync', async () => {
+    it('LipSync mp3 SYLT is not a skip signal', async () => {
         const
             src = slashDir(path.join(tmp, 'lip-mp3-src')),
             output = slashDir(path.join(tmp, 'lip-mp3-out')),
@@ -248,23 +114,14 @@ describe('1.x embed compatibility', () => {
             contents = {id: 'embed-lip', service: 'rhubarb'};
 
         await fs.mkdir(src, {recursive: true});
+        await fs.mkdir(output, {recursive: true});
         await writeMp3(path.join(src, 'line1.mp3'));
-        await writeMp3(path.join(output, 'line1.mp3'), {
-            synchronisedLyrics: [{
-                language: 'eng',
-                shortText: 'lipsync',
-                contentType: 1,
-                timeStampFormat: 2,
-                synchronisedText: [{text: 'Hello', timeStamp: 0}]
-            }]
-        });
+        await writeMp3(path.join(output, 'line1.mp3'));
 
         const
             handler = new LipSync({config, contents});
 
-        await assert.rejects(
-            () => handler.prepare({...contents, ...config}),
-            /Lip-sync already up to date/
-        );
+        await handler.prepare({...contents, ...config});
+        assert.deepEqual(handler.updateList, ['line1.mp3']);
     });
 });

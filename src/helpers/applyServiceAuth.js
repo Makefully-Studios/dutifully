@@ -83,7 +83,7 @@ const applyServiceAuth = (config, contents = {}, service = contents.service) => 
     return config;
 };
 
-module.exports = {
+export {
     normalizeContentsAuth,
     applyServiceAuth
 };

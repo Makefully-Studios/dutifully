@@ -1,6 +1,7 @@
+import fs from 'node:fs/promises';
+import File from './File.js';
+
 const
-    fs = require('fs').promises,
-    File = require("./File"),
     removeComments = (html) => html.replace(/<!--[\s\S]*?-->/g, ''),
     cleanHTML = (html) => html
         .replace(/<[^>]+>/g, '')   // remove HTML tags
@@ -11,7 +12,7 @@ const
         .replace(/&quot;/gi, '"')
         .trim();
 
-module.exports = class SAMI extends File {
+export default class SAMI extends File {
     async load (path) {
         await super.load(path);
         this.data = await fs.readFile(path, 'utf8');

@@ -1,6 +1,7 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
 const
-    fs = require('fs').promises,
-    path = require('path'),
     ensureDir = async (dir) => {
         if (dir) {
             await fs.mkdir(dir, {recursive: true});
@@ -23,7 +24,7 @@ const
         }
     };
 
-module.exports = {
+export {
     ensureDir,
     ensureParentDir,
     readdirOrEmpty

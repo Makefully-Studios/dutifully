@@ -1,5 +1,4 @@
-const
-    File = require('./File');
+import File from './File.js';
 
 let musicMetadataPromise = null;
 
@@ -13,7 +12,7 @@ const loadMusicMetadata = () => {
 
 const trackName = (track) => track?.name || track?.codecName || '';
 
-module.exports = class WebM extends File {
+export default class WebM extends File {
     async load (path) {
         await super.load(path);
         const

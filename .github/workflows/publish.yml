@@ -25,7 +25,7 @@ jobs:
       - name: Detect version bump
         id: check
         run: |
-          CURRENT=$(node -p "require('./package.json').version")
+          CURRENT=$(node --input-type=module -p "JSON.parse((await import('node:fs')).readFileSync('./package.json','utf8')).version")
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo "version=$CURRENT" >> "$GITHUB_OUTPUT"
@@ -38,7 +38,7 @@ jobs:
             echo "Initial commit: releasing $CURRENT"
             exit 0
           fi
-          PREVIOUS=$(git show HEAD^:package.json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")
+          PREVIOUS=$(git show HEAD^:package.json | node --input-type=module -e "let d=''; process.stdin.setEncoding('utf8'); for await (const chunk of process.stdin) d += chunk; console.log(JSON.parse(d).version)")
           if [ "$PREVIOUS" = "$CURRENT" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
@@ -104,7 +104,7 @@ jobs:
       - name: Verify repository field
         if: steps.npm_exists.outputs.skip != 'true'
         run: |
-          PKG_REPO=$(node -p "require('./package.json').repository.url.replace(/^git\\+/, '').replace(/^github:/, 'https://github.com/').replace(/\\.git$/, '').replace(/^https:\\/\\//, '')")
+          PKG_REPO=$(node --input-type=module -p "JSON.parse((await import('node:fs')).readFileSync('./package.json','utf8')).repository.url.replace(/^git\\+/, '').replace(/^github:/, 'https://github.com/').replace(/\\.git$/, '').replace(/^https:\\/\\//, '')")
           GIT_REPO="${{ github.repository }}"
           if [ "$PKG_REPO" != "github.com/$GIT_REPO" ]; then
             echo "package.json repository ($PKG_REPO) does not match GitHub repo (github.com/$GIT_REPO)"

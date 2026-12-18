@@ -111,7 +111,7 @@ const filterJobsById = (configs, onlyIds) => {
     return {jobs, indices};
 };
 
-module.exports = {
+export {
     normalizeOnly,
     filterJobsById,
     indexJobsById

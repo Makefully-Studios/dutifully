@@ -1,15 +1,23 @@
+import {normalizeOnly, filterJobsById} from '../helpers/filterJobs.js';
+import {isUmbrella, resolveProviderService} from '../helpers/resolveProviderService.js';
+import {createFflateZip} from '../ports/fflateZip.js';
+import {runVoiceoverJob} from './runners/voiceover.js';
+import {runDirectoryJob, runTranslateJob, runMetadataJob} from './runners/simple.js';
+import {runSharpJob, runPackfullyJob, runStackfullyJob} from './runners/images.js';
+import {runTranscriptionJob, runLipSyncJob} from './runners/audio.js';
+
 /**
  * Browser cheer dispatcher — mirrors Node index.js send() without Cheer/archiver.
  */
 
 const
-    {normalizeOnly, filterJobsById} = require('../helpers/filterJobs'),
-    {isUmbrella, resolveProviderService} = require('../helpers/resolveProviderService'),
-    {createFflateZip} = require('../ports/fflateZip'),
-    {runVoiceoverJob} = require('./runners/voiceover'),
-    {runDirectoryJob, runTranslateJob, runMetadataJob} = require('./runners/simple'),
-    {runSharpJob, runPackfullyJob, runStackfullyJob} = require('./runners/images'),
-    {runTranscriptionJob, runLipSyncJob} = require('./runners/audio'),
+    
+    
+    
+    
+    
+    
+    
     RUNNERS = {
         elevenlabs: runVoiceoverJob,
         polly: runVoiceoverJob,
@@ -110,7 +118,7 @@ const
         return results;
     };
 
-module.exports = {
+export {
     send,
     RUNNERS
 };
