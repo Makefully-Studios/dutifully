@@ -134,7 +134,21 @@ const
                     map[id] = transcripts[id].getHash({seed: encodedBy});
                     return map;
                 }, {}),
-                outputFiles = await readdirOrEmpty(output),
+                listedFiles = await readdirOrEmpty(output),
+                outputFiles = [];
+
+            for (const file of listedFiles) {
+                try {
+                    const
+                        stat = await fs.stat(`${output}${file}`);
+
+                    if (stat.size > 0) {
+                        outputFiles.push(file);
+                    }
+                } catch (e) { /* missing or unreadable files are dirty */ }
+            }
+
+            const
                 manifestPath = resolveManifestPath({service, config, contents}),
                 manifest = await loadManifest(fsPort, manifestPath),
                 {missing, present, unlisted} = await assessVoDiff({
@@ -259,7 +273,12 @@ const
                     fullPath = `${output}${filename}`;
 
                 try {
-                    await fs.access(fullPath);
+                    const
+                        stat = await fs.stat(fullPath);
+
+                    if (!(stat.size > 0)) {
+                        missing.push(filename);
+                    }
                 } catch (e) {
                     missing.push(filename);
                 }

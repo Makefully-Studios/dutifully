@@ -1,6 +1,6 @@
 {
     "name": "@makefully/dutifully",
-    "version": "1.29.0",
+    "version": "1.29.1",
     "description": "Client tools for Cheerfully service.",
     "main": "./src/index.js",
     "exports": {
@@ -28,6 +28,7 @@
         "build": "node ./scripts/build-browser.mjs",
         "prepublishOnly": "npm run build",
         "test": "npm run build && node --test test/**/*.test.js",
+        "test-live": "node --test test-live/**/*.test.js",
         "test-allosaurus": "node ./cheer.js -service allosaurus",
         "test-classfully": "node ./cheer.js -service classfully",
         "test-elevenlabs": "node ./cheer.js -service elevenlabs",

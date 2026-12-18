@@ -53,14 +53,25 @@ const
             stillMissing = [];
 
         for (const filename of expected) {
-            try {
-                await fsPort.access(pathJoin(output, filename));
-            } catch (e) {
+            const
+                candidates = [pathJoin(output, filename), pathJoin(output, leafName(filename))];
+            let
+                found = false;
+
+            for (const candidate of candidates) {
                 try {
-                    await fsPort.access(pathJoin(output, leafName(filename)));
-                } catch (e2) {
-                    stillMissing.push(filename);
-                }
+                    const
+                        bytes = await fsPort.readBytes(candidate);
+
+                    if (bytes?.byteLength > 0 || bytes?.length > 0) {
+                        found = true;
+                        break;
+                    }
+                } catch (e) { /* try next candidate */ }
+            }
+
+            if (!found) {
+                stillMissing.push(filename);
             }
         }
 

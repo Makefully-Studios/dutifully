@@ -70,7 +70,21 @@ const
 
         const
             output = config.output || './output/',
-            outputFiles = await fsPort.list(output),
+            listedFiles = await fsPort.list(output),
+            outputFiles = [];
+
+        for (const file of listedFiles) {
+            try {
+                const
+                    bytes = await fsPort.readBytes(pathJoin(output, file));
+
+                if (bytes?.byteLength > 0 || bytes?.length > 0) {
+                    outputFiles.push(file);
+                }
+            } catch (e) { /* missing files stay dirty */ }
+        }
+
+        const
             manifestPath = resolveManifestPath({service: cheerfullyService, config, contents}),
             manifest = await loadManifest(fsPort, manifestPath),
             {missing, unlisted} = await assessVoDiff({

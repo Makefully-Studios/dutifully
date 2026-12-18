@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 1.29.1
+
+### Added
+
+- Offline 1.x characterization tests for hashes, Node skip checks, public API/CLI load, and embed compatibility.
+- `npm run test-live` sign-off suite against a Cheerfully server for the Node and browser service surface, including second-run skip.
+
+### Fixed
+
+- Voice-over skip and export checks now treat empty `.mp3` files as missing, so a zero-byte download is regenerated instead of counted as complete.
+
 ## 1.29.0
 
 ### Added
