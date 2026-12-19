@@ -91,7 +91,7 @@ Omit `only` to run every listing for that service (unchanged). Jobs without an `
 
 ### Manifest diffs (`.cheerfully/manifests/`)
 
-Dutifully records per-output content hashes in JSON manifests **outside** publishable `output/` trees by default, so CDN/game copies of atlases or VO do not pick up internal skip metadata. Unchanged units skip Yap entirely (no chore). Used for **voiceover** (ElevenLabs/Polly) and **image** services (Sharp, Packfully, Stackfully).
+Dutifully records per-output content hashes in JSON manifests **outside** publishable `output/` trees by default, so CDN/game copies of atlases or VO do not pick up internal skip metadata. Unchanged units skip Yap entirely (no chore). Used for **voiceover** (ElevenLabs/Polly), **image** services (Sharp, Packfully, Stackfully), **transcription**, **lipsync**, **translate**, **classfully**, **rasterize**, **ffmpeg**, and **metadata**.
 
 **Default path:** `.cheerfully/manifests/<service>-<jobId|output-slug>.json`  
 Example: job `{ "id": "heroes", "output": "./atlases/" }` under packfully → `.cheerfully/manifests/packfully-heroes.json`.
@@ -235,6 +235,8 @@ Legacy `elevenLabsApiKey` at the top level of `env-cheerfully.json` is still acc
 
 Tag-only Cheerfully chore (`service: "metadata"`). Upload media plus a `metadata.json` payload of per-file tags (same schema as Cheerfully’s metadata service). Dutifully’s `Metadata` parser mirrors this for `updateAllMetaData` and ad-hoc retags.
 
+Unchanged files skip from the job manifest. After a successful tag chore, skip identity is the current media bytes plus the requested tag payload, so a later identical retag does not submit Yap again.
+
 ### FFMPEG
 
 This audio file process accepts ffmpeg commandline arguments to perform operations on an audio file.
@@ -248,6 +250,14 @@ This audio file process accepts ffmpeg commandline arguments to perform operatio
     }]
 }
 ```
+
+Unchanged outputs skip from the job manifest (source bytes + options). In-place jobs, where `src` and `output` are the same folder, skip from the processed file hashes plus options.
+
+### Rasterize
+
+This Lottie service rasterizes `.json` / `.lottie` sources to GIF (default) or EaselJS sprite sheets.
+
+Unchanged sources skip from the job manifest (source bytes + options). GIF jobs expect `{stem}.gif`; EaselJS jobs expect the spritesheet JSON plus frame PNGs.
 
 ### Packfully
 
@@ -323,6 +333,7 @@ This image-to-CSS service approximates still images as a CSS class rule (determi
 
 * Omit `seed` to start from the image’s average `background-color`; pass `seed` (declarations or a `.css` file in `src`) to refine existing CSS.
 * Output defaults to `{stem}.css` with `.{stem} { … }`; override with `css` / `output` and `className`.
+* Unchanged images skip from the job manifest (source bytes + merged options). A `.css` seed file is included in that identity.
 
 ### Sharp
 
@@ -595,6 +606,8 @@ Translate job fields:
 * `provider` — MT engine (see table); default `amazon`.
 
 JSON sources write `{lang}/{basename}.{ext}` under `output` (`catalog` → `{lang}.json`). CSV/TSV sources write an updated matrix file and leave existing non-empty cells unchanged.
+
+Unchanged JSON translations skip per target language from the job manifest (source files + language + formats + provider). Matrix CSV/TSV jobs skip as a whole listing, because the filled matrix is one shared artifact.
 
 Supported formats: `json`, `i18n`, `catalog`, `csv`, `tsv`, `po`, `xliff`, `properties`, `yml` / `yaml`, `strings`, `xml`.
 

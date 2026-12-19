@@ -25,7 +25,7 @@ jobs:
       - name: Detect version bump
         id: check
         run: |
-          CURRENT=$(node --input-type=module -p "JSON.parse((await import('node:fs')).readFileSync('./package.json','utf8')).version")
+          CURRENT=$(node --input-type=module -e "import fs from 'node:fs'; console.log(JSON.parse(fs.readFileSync('./package.json','utf8')).version)")
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo "version=$CURRENT" >> "$GITHUB_OUTPUT"
@@ -104,7 +104,7 @@ jobs:
       - name: Verify repository field
         if: steps.npm_exists.outputs.skip != 'true'
         run: |
-          PKG_REPO=$(node --input-type=module -p "JSON.parse((await import('node:fs')).readFileSync('./package.json','utf8')).repository.url.replace(/^git\\+/, '').replace(/^github:/, 'https://github.com/').replace(/\\.git$/, '').replace(/^https:\\/\\//, '')")
+          PKG_REPO=$(node --input-type=module -e "import fs from 'node:fs'; console.log(JSON.parse(fs.readFileSync('./package.json','utf8')).repository.url.replace(/^git\\+/, '').replace(/^github:/, 'https://github.com/').replace(/\\.git$/, '').replace(/^https:\\/\\//, ''))")
           GIT_REPO="${{ github.repository }}"
           if [ "$PKG_REPO" != "github.com/$GIT_REPO" ]; then
             echo "package.json repository ($PKG_REPO) does not match GitHub repo (github.com/$GIT_REPO)"

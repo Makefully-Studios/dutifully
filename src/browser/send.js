@@ -2,7 +2,7 @@ import {normalizeOnly, filterJobsById} from '../helpers/filterJobs.js';
 import {isUmbrella, resolveProviderService} from '../helpers/resolveProviderService.js';
 import {createFflateZip} from '../ports/fflateZip.js';
 import {runVoiceoverJob} from './runners/voiceover.js';
-import {runDirectoryJob, runTranslateJob, runMetadataJob} from './runners/simple.js';
+import {runClassfullyJob, runRasterizeJob, runFfmpegJob, runTranslateJob, runMetadataJob} from './runners/simple.js';
 import {runSharpJob, runPackfullyJob, runStackfullyJob} from './runners/images.js';
 import {runTranscriptionJob, runLipSyncJob} from './runners/audio.js';
 
@@ -27,9 +27,9 @@ const
         microsofttranslate: runTranslateJob,
         translate: runTranslateJob,
         metadata: runMetadataJob,
-        classfully: runDirectoryJob,
-        rasterize: runDirectoryJob,
-        ffmpeg: runDirectoryJob,
+        classfully: runClassfullyJob,
+        rasterize: runRasterizeJob,
+        ffmpeg: runFfmpegJob,
         sharp: runSharpJob,
         packfully: runPackfullyJob,
         stackfully: runStackfullyJob,

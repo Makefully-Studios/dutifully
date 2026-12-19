@@ -60,7 +60,7 @@ describe('public API', () => {
             pkg = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
 
         assert.equal(pkg.type, 'module');
-        assert.equal(pkg.version, '2.0.0');
+        assert.equal(pkg.version, '2.1.0');
         assert.equal(pkg.exports['./browser'], './src/browser.js');
         assert.equal(pkg.dependencies.sharp, undefined);
         assert.equal(pkg.dependencies['node-id3'], undefined);

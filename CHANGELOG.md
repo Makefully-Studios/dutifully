@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.1.0
+
+### Added
+
+- Manifest skip checks for translate, classfully, rasterize, ffmpeg, and metadata on Node and browser. Unchanged listings skip Yap; JSON translate can skip per language, and matrix translate skips as a whole job.
+
 ## 2.0.0
 
 ### Changed

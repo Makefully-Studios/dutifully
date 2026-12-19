@@ -203,25 +203,32 @@ describe('live Cheerfully suite', {timeout: 30 * 60 * 1000}, () => {
         assert.equal(calls.length, 0);
     });
 
-    it('runs Node classfully', async () => {
+    it('runs Node classfully and skips the second Yap send', async () => {
         const
-            output = slashDir(path.join(tmp, 'classfully-out'));
-
-        await runNode({
-            service: 'classfully',
-            classfully: [{
+            output = slashDir(path.join(tmp, 'classfully-out')),
+            job = {
+                id: 'live-class',
                 src: classSrc,
                 output,
                 files: {
                     'swatch.png': {className: 'swatch', css: 'swatch.css'}
                 }
-            }]
+            };
+
+        await runNode({
+            service: 'classfully',
+            classfully: [job]
         });
 
         const
             names = await listOutputs(output);
 
         assert.ok(names.includes('swatch.css') || names.some((name) => name.endsWith('.css')));
+
+        const
+            {calls} = await withSendSpy(() => runNode({service: 'classfully', classfully: [job]}));
+
+        assert.equal(calls.length, 0);
     });
 
     it('runs Node elevenlabs voiceover and skips the second Yap send', async () => {
@@ -286,66 +293,92 @@ describe('live Cheerfully suite', {timeout: 30 * 60 * 1000}, () => {
         assert.ok((await listOutputs(output)).includes('mouthCues.json'));
     });
 
-    it('runs Node translate', async () => {
+    it('runs Node translate and skips the second Yap send', async () => {
         const
-            output = slashDir(path.join(tmp, 'scripts'));
-
-        await runNode({
-            service: 'translate',
-            translate: [{
+            output = slashDir(path.join(tmp, 'scripts')),
+            job = {
                 id: 'live-tr',
                 script: scriptPath,
                 language: 'en-US',
                 languages: ['es-ES'],
                 output,
                 provider: 'amazon'
-            }]
+            };
+
+        await runNode({
+            service: 'translate',
+            translate: [job]
         });
 
         const
             names = await listOutputs(output);
 
         assert.ok(names.length > 0);
+
+        const
+            {calls} = await withSendSpy(() => runNode({service: 'translate', translate: [job]}));
+
+        assert.equal(calls.length, 0);
     });
 
-    it('runs Node ffmpeg against generated VO', async () => {
+    it('runs Node ffmpeg against generated VO and skips the second Yap send', async () => {
         const
-            output = slashDir(path.join(tmp, 'ffmpeg'));
-
-        await ensureVo();
-        await fs.mkdir(output, {recursive: true});
-        await runNode({
-            service: 'ffmpeg',
-            ffmpeg: [{
-                src: voOut,
+            output = slashDir(path.join(tmp, 'ffmpeg')),
+            job = {
+                id: 'live-ffmpeg',
+                src: slashDir(path.join(tmp, 'ffmpeg-src')),
                 output,
                 options: {ac: 1}
-            }]
+            };
+
+        await ensureVo();
+        await fs.mkdir(job.src, {recursive: true});
+        await fs.mkdir(output, {recursive: true});
+        for (const name of await listOutputs(voOut)) {
+            if (name.endsWith('.mp3') && name !== 'multi.mp3') {
+                await fs.copyFile(path.join(voOut, name), path.join(job.src, name));
+            }
+        }
+        await runNode({
+            service: 'ffmpeg',
+            ffmpeg: [job]
         });
 
         assert.ok((await listOutputs(output)).length > 0);
+
+        const
+            {calls} = await withSendSpy(() => runNode({service: 'ffmpeg', ffmpeg: [job]}));
+
+        assert.equal(calls.length, 0);
     });
 
-    it('runs Node rasterize against a Lottie fixture', async () => {
+    it('runs Node rasterize against a Lottie fixture and skips the second Yap send', async () => {
         const
             src = path.join(tmp, 'lottie'),
-            output = slashDir(path.join(tmp, 'raster'));
+            output = slashDir(path.join(tmp, 'raster')),
+            job = {
+                id: 'live-raster',
+                src,
+                output,
+                options: {exportFormat: 'gif', width: 32, height: 32}
+            };
 
         await fs.mkdir(src, {recursive: true});
         await fs.writeFile(path.join(src, 'dot.json'), JSON.stringify(MIN_LOTTIE));
         await runNode({
             service: 'rasterize',
-            rasterize: [{
-                src,
-                output,
-                options: {exportFormat: 'gif', width: 32, height: 32}
-            }]
+            rasterize: [job]
         });
 
         assert.ok((await listOutputs(output)).some((name) => name.endsWith('.gif')));
+
+        const
+            {calls} = await withSendSpy(() => runNode({service: 'rasterize', rasterize: [job]}));
+
+        assert.equal(calls.length, 0);
     });
 
-    it('runs Node metadata against generated VO', async () => {
+    it('runs Node metadata against generated VO and skips the second Yap send', async () => {
         const
             files = {};
 
@@ -356,19 +389,28 @@ describe('live Cheerfully suite', {timeout: 30 * 60 * 1000}, () => {
             }
         }
 
-        await runNode({
-            service: 'metadata',
-            metadata: [{
+        const
+            job = {
+                id: 'live-meta',
                 src: voOut,
                 output: voOut,
                 files
-            }]
+            };
+
+        await runNode({
+            service: 'metadata',
+            metadata: [job]
         });
         assert.ok(Object.keys(files).length > 0);
         const
             log = JSON.parse(await fs.readFile(path.join(voOut, 'log.json'), 'utf8'));
 
         assert.deepEqual(log.errors || [], []);
+
+        const
+            {calls} = await withSendSpy(() => runNode({service: 'metadata', metadata: [job]}));
+
+        assert.equal(calls.length, 0);
     });
 
     it('sends Authorization Bearer on Yap submit', async () => {
@@ -549,28 +591,135 @@ describe('live Cheerfully suite', {timeout: 30 * 60 * 1000}, () => {
         assert.equal(lips[0].skipped, false);
 
         const
+            translateJob = {
+                id: 'browser-tr',
+                script: 'script.json',
+                language: 'en-US',
+                languages: ['es-ES'],
+                output: 'scripts/',
+                provider: 'amazon'
+            },
             translated = await client.cheer({
                 service: 'translate',
-                translate: [{
-                    script: 'script.json',
-                    language: 'en-US',
-                    languages: ['es-ES'],
-                    output: 'scripts/',
-                    provider: 'amazon'
-                }]
+                translate: [translateJob]
             });
 
         assert.equal(translated[0].skipped, false);
 
         const
+            translatedAgain = await client.cheer({
+                service: 'translate',
+                translate: [translateJob]
+            });
+
+        assert.equal(translatedAgain[0].skipped, true);
+
+        const
+            classJob = {
+                id: 'browser-class',
+                src: 'classfully',
+                output: 'class-out/'
+            },
             classified = await client.cheer({
                 service: 'classfully',
-                classfully: [{
-                    src: 'classfully',
-                    output: 'class-out/'
-                }]
+                classfully: [classJob]
             });
 
         assert.equal(classified[0].skipped, false);
+
+        const
+            classifiedAgain = await client.cheer({
+                service: 'classfully',
+                classfully: [classJob]
+            });
+
+        assert.equal(classifiedAgain[0].skipped, true);
+
+        const
+            voNamesForFfmpeg = await fsPort.list('vo');
+
+        for (const name of voNamesForFfmpeg) {
+            if (name.endsWith('.mp3') && name !== 'multi.mp3') {
+                await fsPort.writeBytes(`ffmpeg-src/${name}`, await fsPort.readBytes(`vo/${name}`));
+            }
+        }
+
+        const
+            ffmpegJob = {
+                id: 'browser-ffmpeg',
+                src: 'ffmpeg-src',
+                output: 'ffmpeg/',
+                options: {ac: 1}
+            },
+            ff = await client.cheer({
+                service: 'ffmpeg',
+                ffmpeg: [ffmpegJob]
+            });
+
+        assert.equal(ff[0].skipped, false);
+
+        const
+            ffAgain = await client.cheer({
+                service: 'ffmpeg',
+                ffmpeg: [ffmpegJob]
+            });
+
+        assert.equal(ffAgain[0].skipped, true);
+
+        await fsPort.writeText('lottie/dot.json', JSON.stringify(MIN_LOTTIE));
+
+        const
+            rasterJob = {
+                id: 'browser-raster',
+                src: 'lottie',
+                output: 'raster/',
+                options: {exportFormat: 'gif', width: 32, height: 32}
+            },
+            raster = await client.cheer({
+                service: 'rasterize',
+                rasterize: [rasterJob]
+            });
+
+        assert.equal(raster[0].skipped, false);
+
+        const
+            rasterAgain = await client.cheer({
+                service: 'rasterize',
+                rasterize: [rasterJob]
+            });
+
+        assert.equal(rasterAgain[0].skipped, true);
+
+        const
+            metaFiles = {},
+            voNames = await fsPort.list('vo');
+
+        for (const name of voNames) {
+            if (name.endsWith('.mp3')) {
+                metaFiles[name] = {title: name};
+            }
+        }
+
+        const
+            metaJob = {
+                id: 'browser-meta',
+                src: 'vo',
+                output: 'vo/',
+                files: metaFiles
+            },
+            tagged = await client.cheer({
+                service: 'metadata',
+                metadata: [metaJob]
+            });
+
+        assert.equal(tagged[0].skipped, false);
+
+        const
+            taggedAgain = await client.cheer({
+                service: 'metadata',
+                metadata: [metaJob]
+            });
+
+        assert.equal(taggedAgain[0].skipped, true);
     });
 });

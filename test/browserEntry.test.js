@@ -187,6 +187,14 @@ import {cacheKey, CACHE_DIR} from '../src/browser/runners/say.js';
     });
     assert.strictEqual(classPosted, true);
 
+    const
+        classSkip = await classClient.cheer({
+            service: 'classfully',
+            classfully: [{src: 'src', output: 'out'}]
+        });
+
+    assert.strictEqual(classSkip[0].skipped, true);
+
     assert.throws(() => createDutifully({}), /fs/);
 
     await assert.rejects(
@@ -271,6 +279,9 @@ import {cacheKey, CACHE_DIR} from '../src/browser/runners/say.js';
     const
         shared = [
             path.join(import.meta.dirname, '../src/helpers/sha256.js'),
+            path.join(import.meta.dirname, '../src/helpers/assessSkip.js'),
+            path.join(import.meta.dirname, '../src/helpers/predictOutputs.js'),
+            path.join(import.meta.dirname, '../src/helpers/serviceSkip.js'),
             path.join(import.meta.dirname, '../src/browser/hashBytes.js')
         ];
 

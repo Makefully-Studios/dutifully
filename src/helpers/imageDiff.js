@@ -5,7 +5,7 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {entryMatches} from './manifest.js';
+import {assessSkipUnit, manifestUpdatesFor} from './assessSkip.js';
 
 const
     exists = async (filePath) => {
@@ -29,56 +29,12 @@ const
         expectedOutputs = [],
         inputHash,
         manifest = null
-    }) => {
-        const
-            missing = [],
-            present = [];
-
-        if (!expectedOutputs.length || !inputHash) {
-            return {current: false, missing: [...expectedOutputs], present};
-        }
-
-        for (const name of expectedOutputs) {
-            const
-                fullPath = path.join(outputDir, name);
-
-            if (!(await exists(fullPath))) {
-                missing.push(name);
-                continue;
-            }
-
-            if (entryMatches(manifest, name, inputHash)) {
-                present.push(name);
-                continue;
-            }
-
-            missing.push(name);
-        }
-
-        return {
-            current: missing.length === 0 && present.length === expectedOutputs.length,
-            missing,
-            present
-        };
-    },
-    /**
-     * Build manifest entry updates for output paths sharing one input hash.
-     * @param {string[]} files
-     * @param {string} inputHash
-     * @param {string} hashKey
-     */
-    manifestUpdatesFor = (files, inputHash, hashKey) => {
-        const
-            updates = {};
-
-        for (const name of files) {
-            if (inputHash) {
-                updates[name] = {hash: inputHash, key: hashKey};
-            }
-        }
-
-        return updates;
-    };
+    }) => assessSkipUnit({
+        expectedOutputs,
+        identityHash: inputHash,
+        manifest,
+        exists: (name) => exists(path.join(outputDir, name))
+    });
 
 export {
     assessImageOutputs,

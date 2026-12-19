@@ -1,4 +1,4 @@
-import {entryMatches} from '../helpers/manifest.js';
+import {assessSkipUnit} from '../helpers/assessSkip.js';
 
 /**
  * Manifest-only image dirty checks (no Node fs / getImageFile).
@@ -17,36 +17,12 @@ const
         inputHash,
         manifest = null,
         exists
-    }) => {
-        const
-            missing = [],
-            present = [];
-
-        if (!expectedOutputs.length || !inputHash) {
-            return {current: false, missing: [...expectedOutputs], present};
-        }
-
-        for (const name of expectedOutputs) {
-            if (!(await exists(name))) {
-                missing.push(name);
-                continue;
-            }
-
-            if (entryMatches(manifest, name, inputHash)) {
-                present.push(name);
-                continue;
-            }
-
-            // No matching manifest entry (or mismatch) ⇒ dirty in browser
-            missing.push(name);
-        }
-
-        return {
-            current: missing.length === 0 && present.length === expectedOutputs.length,
-            missing,
-            present
-        };
-    };
+    }) => assessSkipUnit({
+        expectedOutputs,
+        identityHash: inputHash,
+        manifest,
+        exists
+    });
 
 export {
     assessImageOutputsManifest
